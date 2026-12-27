@@ -1,152 +1,79 @@
 # sajon.com.np
 
-Personal site of Sajon Shrestha, Flutter and mobile engineer. Live at <https://sajon.com.np>.
+The personal site of Sajon Shrestha, a Flutter and mobile engineer in Kathmandu. It is live at <https://sajon.com.np>.
 
-## At a glance
+Since December 2026 the site is a Flutter web app. It lives in `flutter/`. The older Astro site is still in the repo root (`src/`, `public/`, `astro.config.mjs`) so it can be brought back.
 
-- **What:** a static site. Five pages plus a 404. No server, no database, no login, no analytics.
-- **Built with:** [Astro](https://astro.build) 7, TypeScript, plain CSS. No UI framework, no Tailwind.
-- **Hosted on:** Firebase Hosting, custom domain `sajon.com.np`, HTTPS managed by Firebase.
-- **Content:** one file, `src/data/profile.ts`. Pages only render it.
-- **Deploy:** build on the laptop, upload with the Firebase CLI. No CI.
+## What it is
 
-## Hosting
+- A Flutter web app built with `flutter build web --wasm`. It has a JavaScript fallback for browsers without WebAssembly GC.
+- Every page is also prerendered to plain HTML, so search engines and link previews see real text before the app starts. The app replaces that HTML once the first frame is drawn.
+- Pages are Home, Work, Services, About, CV, Contact, seven case studies and a 404.
+- No server, no database, no analytics and no cookies. The project brief on the Contact page is sent by email or WhatsApp and nothing is stored.
+- Hosted on Firebase Hosting with the custom domain `sajon.com.np`.
 
-Firebase Hosting serves the `dist/` folder that `npm run build` produces. Everything about hosting
-is in `firebase.json`:
+## Built with
 
-- `cleanUrls` and `trailingSlash`, so `/work/` is the canonical form of every route
-- 301 redirects from the retired `/services/` and `/research/` pages
-- cache headers: hashed assets under `/_astro/` for a year, HTML for ten minutes
+Flutter 3.47.4 and Dart 3.13.3, `go_router`, `flutter_svg`, `url_launcher` and `package:web`. Fonts are Anybody and Figtree, both bundled, so the page makes no request to a font host.
 
-The Firebase project id lives in `.firebaserc`, which is **not committed** (see Deploy). The
-domain, DNS and SSL are configured in the Firebase console, not in this repo.
-
-## Stack
-
-| Piece | Choice | Why |
-| --- | --- | --- |
-| Framework | Astro 7, static output | HTML at build time, zero JS shipped except two small scripts |
-| Language | TypeScript in `.astro` and `.ts` files | typed content model in `profile.ts` |
-| Styling | one file, `src/styles/global.css` | tokens, light and dark, fluid type; no framework |
-| Fonts | Host Grotesk, self-hosted `woff2` in `public/fonts/` | no third-party requests |
-| Sitemap | `@astrojs/sitemap` | emits `/sitemap-index.xml` on build |
-| Runtime | Node 22.12 or newer, npm | `engines` in `package.json` |
-| Hosting | Firebase Hosting | static, free tier, domain already bound |
-
-## Structure
+## Where things are
 
 ```
-.
-├── astro.config.mjs      site URL, trailing slash, sitemap
-├── firebase.json         hosting: dist/, clean URLs, redirects, cache headers
-├── package.json          scripts and the two dependencies
-├── design/og.svg         source of the share image
-├── public/               copied to dist/ as is
-│   ├── fonts/            Host Grotesk latin + italic
-│   ├── icons/            launcher icons of the shipped apps, 192px PNG
-│   ├── og.png            share image 1200x630, built from design/og.svg
-│   ├── Sajon-Shrestha-CV.pdf
-│   ├── favicon.svg
-│   └── robots.txt
-└── src/
-    ├── data/profile.ts   ALL content: site, nav, experience, projects, play listings, skills, education
-    ├── layouts/Base.astro  <head>, SEO, theme bootstrap, header, footer, view transitions
-    ├── pages/            one file per route: index, work, about, cv, contact, 404
-    ├── components/       Header, Footer, Hero, Figure, Section, ProjectRow, Entry, PlayTable
-    ├── scripts/          theme.ts (toggle), reveal.ts (scroll reveal, header hairline), glass.ts (light)
-    └── styles/global.css the whole design system
+flutter/
+  lib/content/     every fact and every sentence, as Dart
+  lib/design/      colours, type, spacing, motion
+  lib/pages/       one folder per page
+  lib/widgets/     shared pieces such as the phone, the project card and the glass
+  lib/showcase/    the demo phone on the Services page
+  assets/          icons, fonts, the photo and the store screenshots
+  web/             the HTML shell, the manifest, share images and icons
+  test/            widget tests, accessibility tests and golden pictures
+  tool/            build, prerender and check scripts
+  plan/            planning notes, not committed
+firebase.json      hosting config for the Flutter site
+firebase.astro.json  hosting config for the old Astro site, kept for a rollback
 ```
 
-Ignored, never committed: `dist/`, `node_modules/`, `.astro/`, `.firebase/`, `.firebaserc`, `.env`.
-
-## Architecture
-
-Data flows one way: `profile.ts` → page → components → `Base` layout → static HTML.
-
-**Content model.** `src/data/profile.ts` exports typed arrays and objects (`site`, `nav`, `summary`,
-`experience`, `projects`, `playListings`, `services`, `skills`, `education`, `research`,
-`languages`). Pages import what they need and map over it. Counts shown on the site (apps on Play,
-roles, projects) are derived from these arrays, so they cannot drift from the content.
-
-**Routes.** Astro file routing. `src/pages/work.astro` becomes `/work/`. Six outputs: `/`, `/work/`,
-`/about/`, `/cv/`, `/contact/`, `/404.html`.
-
-**Layout.** `Base.astro` wraps every page: title, description, canonical URL, Open Graph and
-Twitter cards, `theme-color` for both schemes, JSON-LD `Person` (plus an optional page schema),
-the sitemap link, font preload, skip link, `Header`, `<main>`, `Footer`. It also mounts Astro's
-`ClientRouter`, so navigation between pages is a view transition instead of a full reload.
-
-**Page grammar.** Every page is `Hero` (eyebrow, two-line title with the second line in grey; the
-home page passes `brand` for the name in the accent with the role line a size down, lede, actions) → one `Figure` band (a single proof number) → `Section` bands that alternate plain
-and soft backgrounds. Records (projects, roles, degree) share one two-column grid from 48rem up and
-stack below that.
-
-**Theme.** Dark and light tokens in `global.css`. Dark is the default on every first visit,
-whatever the OS says. The header toggle stores `theme=light` in `localStorage`; an inline script
-in `Base.astro` applies it before first paint and again after every view transition, because the
-swap resets `<html>` attributes. Choosing dark removes the stored value, so dark is never stored.
-
-**Motion.** `reveal.ts` runs one `IntersectionObserver` that adds `.in` to `[data-reveal]` elements
-and toggles a header hairline on scroll. Reveal and view transitions switch off under
-`prefers-reduced-motion`.
-
-**SEO.** Canonical URLs, `robots.txt`, `sitemap-index.xml`, Open Graph image, structured data. All
-generated at build time; nothing runs on a server.
+The facts come from `src/data/profile.ts` and are mirrored in `flutter/lib/content/profile.dart`. A test compares the two and fails on any difference, so change `profile.ts` first.
 
 ## Commands
 
+Run these from `flutter/`.
+
 ```bash
-npm install       # once
-npm run dev       # local preview at http://localhost:4321
-npm run build     # static site into dist/
-npm run preview   # serve dist/ locally
+flutter run -d chrome      # local run
+bash tool/check.sh         # analyze, all tests, export the copy, run the text check
+bash tool/build.sh         # release build, prerender, and checks on the output
 ```
+
+The golden pictures of the pages stay out of git. Make them again after a visual change with
+
+```bash
+flutter test --update-goldens test/golden_test.dart test/brand_assets_test.dart
+```
+
+The share images (`web/og/`) and the icons (`web/icons/`, `web/favicon.png`) come from the same test and are committed.
 
 ## Deploy
 
-1. `npm run build`
-2. First time on a machine: `firebase use <project-id>` (writes the ignored `.firebaserc`)
-3. `firebase deploy --only hosting`
-4. Check `https://sajon.com.np/` in a browser; hard refresh if an old asset is cached
+1. `bash tool/build.sh` inside `flutter/`.
+2. From the repo root, `firebase deploy --only hosting`. Add `--account <email>` when the default login is another account. A push to GitHub does not change the site.
+3. Open <https://sajon.com.np> and check a page, a case study and the CV link.
 
-## Routine tasks
+To look at a build first, deploy it to a preview channel with `firebase hosting:channel:deploy flutter-preview --expires 14d`. The preview link is public to anyone who has it.
 
-**Change a fact** (role, dates, a bullet): edit `src/data/profile.ts`, build, deploy. The file
-mirrors the CV, so change the CV first, then the site, so the site never says something the CV does
-not.
+The app files are cached for five minutes, the fonts and the pictures for longer (see `headers` in `firebase.json`). A file marked `no-cache` is fetched in full on every load, which made each reload feel slow, so keep it for nothing. After a deploy, a visitor can see the old build for up to five minutes.
 
-**Add a project or app:** append to `projects` in `profile.ts`, drop its launcher icon in
-`public/icons/` as a 192x192 PNG, set `icon` and `color` (the app's primary hex; it drives the row
-hover tint). If it is on Google Play, add it to `playListings` too.
+## How the start works
 
-**Refresh the CV PDF:** replace `public/Sajon-Shrestha-CV.pdf`. Keep the phone number out of it.
+The page is plain HTML first, and the app loads behind it. While it loads, a loader (the name and a thin sliding line, in `web/index.html`) covers the plain page, so nobody sees the plain page turn into the app. It steps aside if the app fails or takes more than ten seconds, and it never shows without scripts. `web/flutter_bootstrap.js` fades the app in about 150 ms after its first frame. While the plain page still covers the app, the app skips its entrance animations (`shellStillCovers`), so there is no wait for them. The home page also waits, for at most one second, until the picture on the phone has loaded. `performance.getEntriesByType('mark')` in the browser console shows `flutter-first-frame` and `app-ready`.
 
-**Regenerate the share image** after editing `design/og.svg` (macOS):
+## Roll back
 
-```bash
-qlmanage -t -s 1200 -o /tmp design/og.svg && sips -c 630 1200 /tmp/og.svg.png --out public/og.png
-```
+Firebase keeps every release. In the Firebase console, open Hosting, then Release history, and roll back to an earlier version.
 
-## Rules
+To bring the old Astro site back from this repo, run `npm install` and `npm run build`, then copy `firebase.astro.json` over `firebase.json` and deploy.
 
-**Content.** Public-safe only: no referees, no identity numbers, no install figure that is not on
-a public Google Play listing. Contact email and the WhatsApp number in `profile.ts` are public by
-choice; the number stays out of the CV PDF and out of this file.
+## Rules for the content
 
-**Design.** Monochrome plus one accent, type led, quiet, one idea per band. Near-black canvas by
-default. Headings are medium weight, not bold; the second display line is grey. The accent carries
-the name on the home page, the primary button (an accent pill with a soft glow), links and the one
-proof figure, nothing else. No cards, no stat boxes, no decorative icons, no
-timeline dots. Content bands stay flat; the header pill, ghost buttons and the launcher tray share
-one glass recipe in `global.css`, modelled on Apple's Liquid Glass: a clear slab, not frosted glass.
-A thin fill with a sheen, a light blur, a lit edge (rim, an inner band of bent light, a shadow on
-the far side), a specular that follows the pointer, a drop shadow. The header pill turns milkier
-and blurs more once text scrolls beneath it. One faint, static accent glow sits at the top of every
-page so the pill has colour to bend, and a second, wider one trails the pointer (`glass.ts`).
-Project rows are tiles: a thin fill on a hairline, lit under the pointer in the project's own brand
-colour (a soft pool inside, the same light on the rim). On touch there is no pointer, so the same
-light answers the finger and the scroll instead: a tap blooms it under the fingertip, the tile
-crossing the middle of the screen stays lit, and the page glow rides the scroll (CSS scroll-driven
-animation, a slow drift where that is missing). Nothing else is translucent.
-Sizes are fluid and checked down to a 320px phone.
+Only public facts go on the site. A screenshot is used only if it shows no real person's name, number or address. The We Preach screens are shown with the client's permission, and the site says the app is not released yet.

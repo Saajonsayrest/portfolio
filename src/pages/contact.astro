@@ -6,7 +6,7 @@ import Section from '../components/Section.astro';
 import { site } from '../data/profile';
 
 const title = 'Contact';
-const description = 'Contact Sajon Shrestha, Flutter and mobile engineer in Kathmandu, Nepal. Email, WhatsApp, LinkedIn, GitHub, ORCID.';
+const description = 'Contact Sajon Shrestha, Flutter and mobile engineer in Kathmandu, Nepal. Email, WhatsApp, LinkedIn, GitHub.';
 ---
 
 <Base title={title} description={description}>
@@ -31,7 +31,6 @@ const description = 'Contact Sajon Shrestha, Flutter and mobile engineer in Kath
       <a class="link" href={site.whatsapp.url} rel="noopener" target="_blank">WhatsApp {site.whatsapp.number}<span class="arrow">↗</span></a>
       <a class="link" href={site.links.linkedin} rel="me noopener">LinkedIn<span class="arrow">↗</span></a>
       <a class="link" href={site.links.github} rel="me noopener">GitHub<span class="arrow">↗</span></a>
-      <a class="link" href={site.links.orcid} rel="me noopener">ORCID<span class="arrow">↗</span></a>
     </div>
   </Section>
 

@@ -17,7 +17,6 @@ export const site = {
   links: {
     linkedin: 'https://linkedin.com/in/sajonshrestha',
     github: 'https://github.com/Saajonsayrest',
-    orcid: 'https://orcid.org/0009-0003-1825-1692',
   },
   cvFile: '/Sajon-Shrestha-CV.pdf',
 };
@@ -105,6 +104,8 @@ export type Project = {
   icon?: string;
   /** The app's own primary colour, read from its theme file, not invented. */
   color?: string;
+  /** Real screenshots from the public Google Play listing. We Preach is not released: its client said yes to these. */
+  screenshots?: string[];
 };
 
 export const projects: Project[] = [
@@ -119,6 +120,11 @@ export const projects: Project[] = [
     installs: '1,000+',
     icon: '/icons/wipray.png',
     color: '#00988A', // WiPray mobile/lib/core/theme/app_colors.dart brandPrimary
+    screenshots: [
+      '/screenshots/wipray/screen-2.webp',
+      '/screenshots/wipray/screen-4.webp',
+      '/screenshots/wipray/screen-1.webp',
+    ],
     link: { label: 'Google Play', url: 'https://play.google.com/store/apps/details?id=com.wipray.mobile' },
     bullets: [
       'Ported a live React Native product to Flutter without pausing the feature roadmap. Every media type the client publishes runs through one feed, with a prayer and praise wall beside it.',
@@ -137,6 +143,10 @@ export const projects: Project[] = [
     featured: true,
     icon: '/icons/we-preach.png',
     color: '#EE264F', // launcher icon colour; the in-app primary is navy #102956
+    screenshots: [
+      '/screenshots/we-preach/screen-1.webp',
+      '/screenshots/we-preach/screen-3.webp',
+    ],
     bullets: [
       'Flutter from scratch rather than a port. Scoped and designed before a line was written. Christian media for a worldwide audience, and the whole product turns on playback.',
       'Background and Picture-in-Picture playback on both platforms. Quality follows the connection, and on a weak network the player drops from video to audio rather than sit and buffer.',
@@ -154,6 +164,10 @@ export const projects: Project[] = [
     installs: '110,000+ across four listings',
     icon: '/icons/classic-tech.png',
     color: '#13753D', // android-support-app res/values/colors.xml green
+    screenshots: [
+      '/screenshots/classic-tech/screen-5.webp',
+      '/screenshots/classic-tech/screen-3.webp',
+    ],
     link: { label: 'Classic Tech on Google Play', url: 'https://play.google.com/store/apps/details?id=com.classic.np.app' },
     bullets: [
       'One native Kotlin customer app covering bill payment, router settings, IPTV controls, a complaints channel and referrals. Split it across two internet brands with build flavours, so each ships as its own signed app rather than a forked copy.',
@@ -166,11 +180,16 @@ export const projects: Project[] = [
     name: 'SmartSikshya',
     headline: 'Multi-tenant school platform',
     context: 'Independent work, paid, live in schools today',
-    stack: ['Flutter', 'Riverpod', 'WebSockets', 'Maps'],
+    stack: ['Flutter', 'Riverpod', 'WebSockets'],
     period: '2025 to 2026',
     featured: true,
     icon: '/icons/smartsikshya.png',
     color: '#355C0D', // SmartSikshya lib/core/constants/app_colors.dart primary
+    screenshots: [
+      '/screenshots/smartsikshya/screen-1.webp',
+      '/screenshots/smartsikshya/screen-4.webp',
+      '/screenshots/smartsikshya/screen-5.webp',
+    ],
     link: { label: 'Seven listings on Google Play', url: 'https://play.google.com/store/apps/developer?id=SmartSoft+Network' },
     bullets: [
       'Five roles from one codebase. Parent, student, teacher, school admin and a cross-school super admin, which is the multi-tenant control plane.',
@@ -179,18 +198,35 @@ export const projects: Project[] = [
     ],
   },
   {
-    slug: 'audiobooks',
-    name: 'Luminate and Jeewit Bachan',
-    headline: 'Audio streaming apps',
-    context: 'US and international audiobook apps, Webpoint Solutions',
+    slug: 'luminate',
+    name: 'Luminate',
+    headline: 'Audiobooks, podcasts and listening plans',
+    context: 'Faith audio app, through Webpoint Solutions',
     stack: ['React Native', 'TypeScript', 'Background audio', 'Offline caching'],
     period: '2026',
-    installs: '1,000+ (Jeewit Bachan)',
+    installs: '1,000+',
+    icon: '/icons/luminate.png',
+    color: '#AB95F5', // luminate-rn src/theme/colors.ts brand support-100
+    link: { label: 'Luminate on Google Play', url: 'https://play.google.com/store/apps/details?id=com.luminate' },
+    bullets: [
+      'Carried the feature work on a live React Native app of roughly 70 screens. Books, stories, podcasts and listening plans.',
+      'Background playback with the screen locked. Offline caching and push notifications.',
+    ],
+  },
+  {
+    slug: 'jeewit-bachan',
+    name: 'Jeewit Bachan',
+    headline: 'Bible lessons, books and videos in Nepali',
+    context: 'Devotional app, through Webpoint Solutions',
+    stack: ['React Native', 'TypeScript', 'Background audio', 'Push notifications'],
+    period: '2026',
+    installs: '1,000+',
     icon: '/icons/jeewit-bachan.png',
     color: '#1CA3D3', // Jeewit Bachan launcher icon blue
     link: { label: 'Jeewit Bachan on Google Play', url: 'https://play.google.com/store/apps/details?id=com.jeewit.bachan' },
     bullets: [
-      'Carried the feature work on two live React Native apps of roughly 70 screens each. Background playback with the screen locked. Offline caching and push notifications.',
+      'Carried the feature work on a live React Native app of roughly 70 screens, for people who read and listen in Nepali.',
+      'Audio that keeps playing with the screen locked, and push notifications.',
     ],
   },
   {
@@ -200,8 +236,8 @@ export const projects: Project[] = [
     context: 'Sulav Pay, consumer fintech, Nepal',
     stack: ['Flutter', 'Riverpod', 'LocalAuth', 'AES'],
     period: '2022 to 2023',
-    icon: '/icons/ncash-mark.png',
-    color: '#242424', // ncash lib/app/theme/app_colors.dart kColorPrimary
+    icon: '/icons/ncash.png',
+    color: '#102340', // N-Cash store icon navy, 2026-12-26
     bullets: [
       'A year of new features and fixes on a live wallet. QR payments and the transaction flow, for a market where most users had never held a banking app before.',
       'AES encrypted payloads over a typed Retrofit layer, credentials held behind device authentication. Build configuration and asset work brought the app size down far enough to run on cheap hardware.',
@@ -290,5 +326,6 @@ export const research = {
 export const languages = [
   { name: 'Nepali', level: 'Native' },
   { name: 'English', level: 'C1, IELTS 7.0' },
+  { name: 'Hindi', level: 'Proficient' },
   { name: 'German', level: 'Basic' },
 ];

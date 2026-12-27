@@ -29,14 +29,32 @@ const schema = {
       <a class="btn" href="/work/">See the work</a>
       <a class="link" href={`mailto:${site.email}`}>Email me<span class="arrow">›</span></a>
     </Fragment>
-    <div class="apps" data-reveal style="--i:4" aria-label="On Google Play">
+    <div class="hero-metrics" data-reveal style="--i:4">
+      <div class="metric-pill">
+        <span class="metric-num">110,000+</span>
+        <span class="metric-lbl">Store installs</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-num">7</span>
+        <span class="metric-lbl">Shipped products</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-num">13</span>
+        <span class="metric-lbl">Play listings</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-num">4+ yrs</span>
+        <span class="metric-lbl">Flutter & Kotlin</span>
+      </div>
+    </div>
+    <div class="apps" data-reveal style="--i:5" aria-label="On Google Play">
       {playListings.map((a) => (
         <a href={a.url} rel="noopener" target="_blank" title={a.name}>
           <img class="icon" src={a.icon} alt={a.name} width="96" height="96" decoding="async" />
         </a>
       ))}
     </div>
-    <p class="meta apps-note" data-reveal style="--i:5">On Google Play</p>
+    <p class="meta apps-note" data-reveal style="--i:6">On Google Play</p>
   </Hero>
 
   <Figure value="110,000+">

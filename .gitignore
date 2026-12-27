@@ -33,3 +33,10 @@ pnpm-debug.log*
 
 # private work log, never public
 .ai-brain/
+
+# this repo is public: planning notes, and screenshots that show people's personal data
+flutter/plan/
+design/private/
+
+# pictures of failed visual tests
+flutter/test/**/failures/

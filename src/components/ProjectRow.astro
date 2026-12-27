@@ -24,6 +24,21 @@ const style = [`--i:${Math.min(index, 3)}`, p.color && `--brand:${p.color}`].fil
     <span class="meta">{p.stack.join(' · ')}</span>
   </div>
   <div>
+    {p.screenshots && p.screenshots.length > 0 && (
+      <div class="screens-strip">
+        {p.screenshots.map((s, idx) => (
+          <img
+            class="screen-thumb"
+            src={s}
+            alt={`${p.name} screenshot ${idx + 1}`}
+            width="370"
+            height="800"
+            loading="lazy"
+            decoding="async"
+          />
+        ))}
+      </div>
+    )}
     <ul>{bullets.map((b) => <li>{b}</li>)}</ul>
     <div class="foot">
       {p.link && (
