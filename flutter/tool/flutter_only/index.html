@@ -104,12 +104,16 @@
 
       function say(words) {
         note.textContent = words + ' ';
+        var again = note.appendChild(document.createElement('a'));
+        again.href = location.href;
+        again.textContent = 'Reload';
+        note.appendChild(document.createTextNode(' or '));
         var link = note.appendChild(document.createElement('a'));
         link.href = 'Sajon-Shrestha-CV.pdf';
-        link.textContent = 'Read the CV';
+        link.textContent = 'read the CV';
         note.hidden = false;
       }
-      var late = setTimeout(function () { say('Your connection is slow, so this takes longer.'); }, 20000);
+      var late = setTimeout(function () { say('This is taking longer than it should.'); }, 20000);
 
       // web/flutter_bootstrap.js calls these two.
       window.siteEngineReady = function (runner) {
@@ -118,8 +122,13 @@
       };
       window.siteEngineFailed = function () {
         clearTimeout(late);
-        say('This version cannot start in your browser.');
+        say('This page did not start.');
       };
+      // An engine or app file that does not load ends in a rejected promise that nobody catches.
+      // After the first frame there is no loading screen left to write on.
+      window.addEventListener('unhandledrejection', function () {
+        if (share < 1) window.siteEngineFailed();
+      });
       window.addEventListener('flutter-first-frame', function () {
         clearTimeout(late);
         reach(1);
