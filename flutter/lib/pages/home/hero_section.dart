@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../content/copy.dart';
@@ -15,6 +16,8 @@ import '../../showcase/xray.dart';
 import '../../showcase/xray_labels.dart';
 import '../../widgets/active_when_visible.dart';
 import '../../widgets/buttons.dart';
+import '../../widgets/heading.dart';
+import '../../widgets/opening.dart';
 import '../../widgets/pinned_steps.dart';
 import '../../widgets/stretch_title.dart';
 import 'app_reel.dart';
@@ -22,8 +25,9 @@ import 'reel_motion.dart';
 
 /// The first screen, as high as the window: the headline, who I am and the two buttons on the left,
 /// one large phone on the right. It stays on the window while the page scrolls through the apps on
-/// the phone, and the whole block takes the colour of the app that is on it. While the page rests,
-/// the phone goes on by itself.
+/// the phone. The whole block takes the colour of the app that is on it, and beside the phone the
+/// headline makes room for the name of that app. The top of the page is always the call with his photo
+/// and the headline: nothing changes there by itself.
 class HeroSection extends StatefulWidget {
   const HeroSection({super.key});
 
@@ -41,6 +45,9 @@ class _HeroSectionState extends State<HeroSection>
   final GlobalKey _titleKey = GlobalKey(debugLabel: 'Hero title');
   final GlobalKey _phoneKey = GlobalKey(debugLabel: 'Hero phone');
 
+  /// The page has scrolled so far that the phone is held, and moves it through the apps.
+  final ValueNotifier<bool> _held = ValueNotifier<bool>(false);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -49,8 +56,19 @@ class _HeroSectionState extends State<HeroSection>
 
   @override
   void dispose() {
+    _held.dispose();
     _reel.dispose();
     super.dispose();
+  }
+
+  void _startAt(double at) {
+    _held.value = at > 0.05;
+    _reel.startAt(at);
+  }
+
+  void _follow(double at, double by) {
+    _held.value = at > 0.05;
+    _reel.follow(at, by);
   }
 
   @override
@@ -60,12 +78,14 @@ class _HeroSectionState extends State<HeroSection>
       // A phone on its side cannot show the words and the phone at once, so there the page just
       // scrolls.
       steps: context.layout.isShort ? 0 : kReelScreens - 1,
-      onStart: _reel.startAt,
-      onStep: _reel.scrolled,
+      onStart: _startAt,
+      onPlace: _follow,
+      onRest: _reel.rest,
       child: ValueListenableBuilder<int>(
         valueListenable: _reel.front,
         child: _HeroContent(
           reel: _reel,
+          held: _held,
           titleKey: _titleKey,
           phoneKey: _phoneKey,
         ),
@@ -73,8 +93,7 @@ class _HeroSectionState extends State<HeroSection>
           final app = reelApp(front);
           return GroundBlock(
             color: app == null ? call : projectGroundOf(app.slug),
-            // As long as the screen needs to slide in.
-            duration: const Duration(milliseconds: 640),
+            duration: const Duration(milliseconds: 460),
             child: child!,
           );
         },
@@ -86,24 +105,38 @@ class _HeroSectionState extends State<HeroSection>
 class _HeroContent extends StatelessWidget {
   const _HeroContent({
     required this.reel,
+    required this.held,
     required this.titleKey,
     required this.phoneKey,
   });
 
   final ReelMotion reel;
+  final ValueListenable<bool> held;
   final GlobalKey titleKey;
   final GlobalKey phoneKey;
 
   @override
   Widget build(BuildContext context) {
     final plan = _Plan.of(context);
-    final title = StretchTitle(
+    // In one column the page scrolls away from the headline before the first app comes. There the
+    // card under the phone says which app it is.
+    final beside = plan.order != _Order.stacked;
+    final headline = StretchTitle(
       key: titleKey,
       lines: plan.lines,
       size: plan.titleSize,
       lineHeight: _Plan.lineHeight,
       opens: true,
     );
+    final title = beside
+        ? _OnPhone(
+            reel: reel,
+            alignment: Alignment.bottomLeft,
+            call: headline,
+            app: (app) => _AppTitle(reel: reel, app: app, size: plan.nameSize),
+          )
+        : headline;
+    final intro = _Intro(reel: beside ? reel : null);
     // A group of its own, so the Tab key goes through the words first and not across to an arrow.
     final phone = FocusTraversalGroup(
       child: ActiveWhenVisible(
@@ -115,7 +148,7 @@ class _HeroContent extends StatelessWidget {
         ),
       ),
     );
-    final caption = ReelCaption(motion: reel);
+    final caption = ReelCaption(motion: reel, named: !beside);
 
     final Widget body;
     if (plan.order == _Order.stacked) {
@@ -124,13 +157,16 @@ class _HeroContent extends StatelessWidget {
         children: <Widget>[
           Padding(
             padding: EdgeInsets.symmetric(horizontal: plan.margin),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                title,
-                SizedBox(height: plan.titleGap),
-                const _Intro(),
-              ],
+            child: _GoneWhile(
+              held: held,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  title,
+                  SizedBox(height: plan.titleGap),
+                  intro,
+                ],
+              ),
             ),
           ),
           SizedBox(height: plan.phoneGap),
@@ -145,7 +181,12 @@ class _HeroContent extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: plan.margin),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 440),
+                      // As wide as its icons, and wider only for large text.
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.textScalerOf(context)
+                            .scale(ReelCaption.width)
+                            .clamp(ReelCaption.width, 440),
+                      ),
                       child: caption,
                     ),
                   ),
@@ -178,7 +219,7 @@ class _HeroContent extends StatelessWidget {
                   title,
                   SizedBox(height: plan.titleGap),
                 ],
-                const _Intro(),
+                intro,
               ],
             ),
             Padding(
@@ -186,7 +227,7 @@ class _HeroContent extends StatelessWidget {
                 top: plan.order == _Order.across ? 44 : 28,
               ),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
+                constraints: BoxConstraints(maxWidth: ReelCaption.width),
                 child: caption,
               ),
             ),
@@ -234,28 +275,153 @@ class _HeroContent extends StatelessWidget {
   }
 }
 
-/// Who I am and the two ways on.
+/// In one column the feet of the two buttons would look out over the top bar as long as the phone is
+/// [held]. So the words go for that time. They are only out of sight: a screen reader and the Tab
+/// key still find them.
+class _GoneWhile extends StatelessWidget {
+  const _GoneWhile({required this.held, required this.child});
+
+  final ValueListenable<bool> held;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: held,
+    child: child,
+    builder: (context, gone, child) => IgnorePointer(
+      ignoring: gone,
+      child: AnimatedOpacity(
+        opacity: gone ? 0 : 1,
+        duration: Motion.reduced(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        alwaysIncludeSemantics: true,
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// One place with two uses: [call] stands there while the call is on the phone, and [app] makes what
+/// stands there for each of the apps. All of them are laid out from the start and only fade.
+class _OnPhone extends StatelessWidget {
+  const _OnPhone({
+    required this.reel,
+    required this.call,
+    required this.app,
+    this.alignment = Alignment.centerLeft,
+  });
+
+  final ReelMotion reel;
+  final Widget call;
+  final Widget Function(HeroApp app) app;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    // Made here, so a change of the app builds none of them again.
+    final children = <Widget>[call, for (final each in heroApps) app(each)];
+    return ValueListenableBuilder<int>(
+      valueListenable: reel.front,
+      builder: (context, front, _) =>
+          OneOf(front: front, alignment: alignment, children: children),
+    );
+  }
+}
+
+/// The name of the app that is on the phone, as large as the headline. The letters of the name open
+/// when its app comes onto the phone. For a screen reader the headline is still the title of the page
+/// here, and the card with the icons says the name.
+class _AppTitle extends StatelessWidget {
+  const _AppTitle({required this.reel, required this.app, required this.size});
+
+  final ReelMotion reel;
+  final HeroApp app;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Heading(
+    level: 1,
+    label: HomeCopy.headline,
+    child: OpensInTurn(
+      front: reel.front,
+      index: heroApps.indexOf(app) + 1,
+      child: StretchTitle(
+        lines: <String>[app.name],
+        size: size,
+        level: 2,
+        lineHeight: 1,
+      ),
+    ),
+  );
+}
+
+/// Who I am and the two ways on. With a [reel] they become what the app on the phone is and the way
+/// to its story.
 class _Intro extends StatelessWidget {
-  const _Intro();
+  const _Intro({this.reel});
+
+  final ReelMotion? reel;
 
   @override
   Widget build(BuildContext context) {
     final layout = context.layout;
+    final type = context.type;
+    final motion = reel;
+    final who = Text(HomeCopy.lede, style: type.lede);
+    const work = GhostButton(label: HomeCopy.secondaryCta, href: '/work/');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: Text(HomeCopy.lede, style: context.type.lede),
+          child: motion == null
+              ? who
+              : _OnPhone(
+                  reel: motion,
+                  alignment: Alignment.topLeft,
+                  call: who,
+                  app: (app) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(app.about, style: type.lede),
+                      // The card with the icons says it to a screen reader.
+                      if (app.proof case final proof?)
+                        ExcludeSemantics(
+                          child: Text(
+                            proof,
+                            style: type.lede.copyWith(
+                              color: context.colors.text,
+                              fontVariations: const <FontVariation>[
+                                FontVariation('wght', 650),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
         ),
         SizedBox(height: layout.isShort ? 16 : (layout.isCompact ? 22 : 28)),
         Wrap(
           // Both on one line on a phone 360 wide too.
           spacing: layout.contentWidth < 330 ? 6 : 12,
           runSpacing: 12,
-          children: const <Widget>[
-            PrimaryButton(label: HomeCopy.primaryCta, href: contactPath),
-            GhostButton(label: HomeCopy.secondaryCta, href: '/work/'),
+          children: <Widget>[
+            const PrimaryButton(label: HomeCopy.primaryCta, href: contactPath),
+            if (motion == null)
+              work
+            else
+              _OnPhone(
+                reel: motion,
+                call: work,
+                app: (app) => GhostButton(
+                  label: HomeCopy.chapterLink,
+                  semanticLabel: app.link,
+                  href: app.href,
+                ),
+              ),
           ],
         ),
       ],
@@ -293,6 +459,7 @@ class _Plan {
     required this.bottom,
     required this.phoneWidth,
     required this.side,
+    this.nameSize = 0,
     this.least = 0,
     this.column = 0,
     this.shift = 1,
@@ -335,6 +502,11 @@ class _Plan {
     return height;
   }
 
+  /// The font size for the name of an app in the room of the headline, which is [room] wide. The name
+  /// may grow by [kMostGrowth].
+  static double _nameSize(List<String> lines, double size, double room) =>
+      math.min(room * 0.21, _heightOf(lines, size, room) / kMostGrowth);
+
   static _Plan _beside(
     BuildContext context,
     SiteLayout layout,
@@ -356,7 +528,11 @@ class _Plan {
     final height = AppReel.heightFor(phone);
     const titleGap = 26.0;
     final left =
-        height - titleGap - _introHeight(context, column) - 28 - _captionHeight;
+        height -
+        titleGap -
+        _introHeight(context, column) -
+        28 -
+        _shortCaptionHeight;
     // Three lines when they can be large enough to reach the edge, or two in a low window.
     final three = left >= column / 8 * lineHeight * 3;
     final lines = three ? HomeCopy.heroLines : HomeCopy.heroWide;
@@ -373,6 +549,7 @@ class _Plan {
       order: _Order.beside,
       lines: lines,
       titleSize: size,
+      nameSize: _nameSize(lines, size, column),
       titleGap: titleGap,
       margin: margin,
       top: top,
@@ -387,8 +564,9 @@ class _Plan {
     );
   }
 
-  /// The caption with its two rows, in the normal text size.
-  static const double _captionHeight = 126;
+  /// The card with the app icons, in the normal text size: with the name on it, and without.
+  static const double _captionHeight = 136;
+  static const double _shortCaptionHeight = 100;
 
   static double _introHeight(BuildContext context, double width) {
     final painter = TextPainter(
@@ -418,6 +596,7 @@ class _Plan {
       order: _Order.across,
       lines: HomeCopy.heroWide,
       titleSize: titleSize,
+      nameSize: _nameSize(HomeCopy.heroWide, titleSize, content),
       titleGap: titleGap,
       margin: margin,
       top: top,
@@ -436,10 +615,12 @@ class _Plan {
     final phone = _phoneFor(layout.height - top - inset * 2 - 8)
         .clamp(128.0, 220.0);
     final column = math.min(content * 0.62, content - phone - side - 24);
+    final titleSize = math.min(column * 0.105, layout.height * 0.16);
     return _Plan._(
       order: _Order.lying,
       lines: HomeCopy.heroWide,
-      titleSize: math.min(column * 0.105, layout.height * 0.16),
+      titleSize: titleSize,
+      nameSize: _nameSize(HomeCopy.heroWide, titleSize, column),
       titleGap: 12,
       margin: margin,
       top: top,
@@ -478,6 +659,9 @@ class _Plan {
   final List<String> lines;
   final double titleSize;
   final double titleGap;
+
+  /// Font size of the name of an app in the place of the headline.
+  final double nameSize;
 
   /// From the edge of the block to the words.
   final double margin;

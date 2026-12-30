@@ -81,12 +81,11 @@ abstract final class ReadingColumns {
       : (layout.contentWidth - gap) * 0.34;
 }
 
-/// [lead] on the left and [child] on the right, under a thin line. On a phone one under the other.
+/// [lead] on the left and [child] on the right. On a phone one under the other.
 class ReadingRow extends StatelessWidget {
   const ReadingRow({
     required this.child,
     this.lead,
-    this.line = true,
     this.space = 32,
     this.stackedGap = 8,
     this.onOneLine = false,
@@ -95,9 +94,6 @@ class ReadingRow extends StatelessWidget {
 
   final Widget? lead;
   final Widget child;
-
-  /// The thin line above.
-  final bool line;
 
   /// Space above and below.
   final double space;
@@ -143,16 +139,9 @@ class ReadingRow extends StatelessWidget {
       );
     }
     return Reveal(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: line
-              ? Border(top: BorderSide(color: context.colors.line))
-              : null,
-        ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: space),
-          child: body,
-        ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: space),
+        child: body,
       ),
     );
   }

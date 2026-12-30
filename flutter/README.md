@@ -1,12 +1,14 @@
 # sajon.com.np, the Flutter site
 
-The portfolio of Sajon Shrestha, a mobile engineer in Kathmandu. It is one Flutter web app with thirteen pages: Home, Work, Services, About, CV, Contact and a page for each of seven projects.
+The portfolio of Sajon Shrestha, a mobile engineer in Kathmandu. It is one Flutter project with thirteen pages: Home, Work, Services, About, CV, Contact and a page for each of seven projects.
 
 ## How it is built
 
-Flutter draws the pages. `go_router` keeps real addresses such as `/work/wipray/`.
+Dart code writes every page as finished HTML, so a page opens fast and scrolls like any other. Search engines and link previews read the same file.
 
-Before the app is ready, a visitor gets plain HTML made from the same words. Search engines and link previews read that HTML too, and it stays on the screen if the app cannot start.
+The phone on Services is a live Flutter app (`lib/main_demo.dart`). It loads after the page. A device that cannot run it shows pictures of the same screens.
+
+`lib/main.dart` is the whole site as one Flutter app, for `flutter run`. Visitors do not get it.
 
 | Folder | What is in it |
 |---|---|
@@ -15,7 +17,7 @@ Before the app is ready, a visitor gets plain HTML made from the same words. Sea
 | `lib/pages/` | one folder per page |
 | `lib/widgets/`, `lib/shell/` | shared pieces, the two bars and the footer |
 | `lib/showcase/` | the demo phone on Services and the "See how this page is built" mode |
-| `web/` | the HTML template, the loader, the icons and the share images |
+| `web/` | the HTML template with its styles, the scripts for the bars, the brief and the live phone, the pictures, the icons and the share images |
 | `tool/` | build and check scripts |
 
 Titles are set in Anybody and everything else in Figtree. Both fonts are in `assets/fonts/`, so a visitor's browser asks no font company for them.

@@ -2,19 +2,18 @@
 
 The personal site of Sajon Shrestha, a Flutter and mobile engineer in Kathmandu. It is live at <https://sajon.com.np>.
 
-Since December 2026 the site is a Flutter web app. It lives in `flutter/`. The older Astro site is still in the repo root (`src/`, `public/`, `astro.config.mjs`) so it can be brought back.
+Since December 2026 the site is written in Dart, in one Flutter project. It lives in `flutter/`. The older Astro site is still in the repo root (`src/`, `public/`, `astro.config.mjs`) so it can be brought back.
 
 ## What it is
 
-- A Flutter web app built with `flutter build web --wasm`. It has a JavaScript fallback for browsers without WebAssembly GC.
-- Every page is also prerendered to plain HTML, so search engines and link previews see real text before the app starts. The app replaces that HTML once the first frame is drawn.
-- Pages are Home, Work, Services, About, CV, Contact, seven case studies and a 404.
+- One Flutter web app. It is built with `flutter build web --wasm` and has a JavaScript fallback for browsers without WebAssembly GC.
+- Pages are Home, Work, Services, About, CV, Contact, a case study for each main project and a page for each smaller app.
 - No server, no database, no analytics and no cookies. The project brief on the Contact page is sent by email or WhatsApp and nothing is stored.
 - Hosted on Firebase Hosting with the custom domain `sajon.com.np`.
 
 ## Built with
 
-Flutter 3.47.4 and Dart 3.13.3, `go_router`, `flutter_svg`, `url_launcher` and `package:web`. Fonts are Anybody and Figtree, both bundled, so the page makes no request to a font host.
+Flutter 3.50.4 and Dart 3.14.4, `go_router`, `flutter_svg`, `url_launcher` and `package:web`. Fonts are Anybody and Figtree, both bundled, so the page makes no request to a font host.
 
 ## Where things are
 
@@ -43,8 +42,10 @@ Run these from `flutter/`.
 ```bash
 flutter run -d chrome      # local run
 bash tool/check.sh         # analyze, all tests, export the copy, run the text check
-bash tool/build.sh         # release build, prerender, and checks on the output
+bash tool/build_flutter_only.sh   # release build of the live site, with sitemap.xml and robots.txt
 ```
+
+`bash tool/build.sh` still builds the older HTML version into `build/web`. It is not what `firebase.json` serves.
 
 The golden pictures of the pages stay out of git. Make them again after a visual change with
 
@@ -56,17 +57,17 @@ The share images (`web/og/`) and the icons (`web/icons/`, `web/favicon.png`) com
 
 ## Deploy
 
-1. `bash tool/build.sh` inside `flutter/`.
+1. `bash tool/build_flutter_only.sh` inside `flutter/`.
 2. From the repo root, `firebase deploy --only hosting`. Add `--account <email>` when the default login is another account. A push to GitHub does not change the site.
 3. Open <https://sajon.com.np> and check a page, a case study and the CV link.
 
-To look at a build first, deploy it to a preview channel with `firebase hosting:channel:deploy flutter-preview --expires 14d`. The preview link is public to anyone who has it.
+To look at a build first, deploy it to a preview channel with `firebase hosting:channel:deploy all-flutter --expires 14d -c firebase.flutter_only.json`. That config asks search engines to skip the preview. The link is public to anyone who has it.
 
-The app files are cached for five minutes, the fonts and the pictures for longer (see `headers` in `firebase.json`). A file marked `no-cache` is fetched in full on every load, which made each reload feel slow, so keep it for nothing. After a deploy, a visitor can see the old build for up to five minutes.
+The app files are cached for five minutes and the pictures and the engine for longer (see `headers` in `firebase.json`). A file marked `no-cache` made each reload feel slow, so the live site does not use it. After a deploy, a visitor can see the old build for up to five minutes.
 
 ## How the start works
 
-The page is plain HTML first, and the app loads behind it. While it loads, a loader (the name and a thin sliding line, in `web/index.html`) covers the plain page, so nobody sees the plain page turn into the app. It steps aside if the app fails or takes more than ten seconds, and it never shows without scripts. `web/flutter_bootstrap.js` fades the app in about 150 ms after its first frame. While the plain page still covers the app, the app skips its entrance animations (`shellStillCovers`), so there is no wait for them. The home page also waits, for at most one second, until the picture on the phone has loaded. `performance.getEntriesByType('mark')` in the browser console shows `flutter-first-frame` and `app-ready`.
+`flutter/tool/flutter_only/index.html` shows the mark while the app loads, and Flutter draws every page after that. The app starts in `lib/main.dart`. Every address is answered with that one file, so there is one title and one share picture for a link preview. Search engines get less text than from the HTML version.
 
 ## Roll back
 

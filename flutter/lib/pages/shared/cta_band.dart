@@ -16,10 +16,11 @@ import '../../widgets/copy_button.dart';
 import '../../widgets/responsive.dart';
 import '../../widgets/stretch_title.dart';
 import '../../widgets/text_link.dart';
+import 'ringing.dart';
 
 /// The last block of Home and Services, on the same dark blue as the footer under it, so the two
-/// read as one: the largest line of the page, the main button, the platform side door and the email
-/// with a copy button.
+/// read as one: a phone that rings, the largest line of the page, the main button, the platform side
+/// door and the email with a copy button.
 class CtaBand extends StatelessWidget {
   const CtaBand({super.key});
 
@@ -53,7 +54,46 @@ class _Words extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final layout = context.layout;
-    final room = layout.contentWidth;
+    final large = MediaQuery.textScalerOf(context).scale(16) / 16 > 1.3;
+    if (layout.isCompact || layout.isShort) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: const CallCard(),
+          ),
+          SizedBox(height: layout.isShort ? 24 : 34),
+          _Text(room: layout.contentWidth),
+        ],
+      );
+    }
+    if (large) {
+      // Large words need the whole width.
+      return _Text(room: layout.contentWidth);
+    }
+    // It ends as it began: with a call.
+    final phone = (layout.contentWidth * 0.2).clamp(156.0, 236.0);
+    final gap = layout.isWide ? 88.0 : 48.0;
+    return Row(
+      children: <Widget>[
+        Expanded(child: _Text(room: layout.contentWidth - phone - gap)),
+        SizedBox(width: gap),
+        RingingPhone(width: phone),
+      ],
+    );
+  }
+}
+
+/// The title and the ways to reach him, in a column that is [room] wide.
+class _Text extends StatelessWidget {
+  const _Text({required this.room});
+
+  final double room;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = context.layout;
 
     // One line on a flat window, three on a phone, two everywhere else.
     final (lines, size) = layout.isShort

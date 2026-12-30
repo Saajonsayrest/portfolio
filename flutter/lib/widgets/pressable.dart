@@ -61,11 +61,17 @@ class PressMotion extends StatelessWidget {
     required this.child,
     this.lift = 2,
     this.sink = 0.96,
+    this.swell = 1,
+    this.turn = 0,
     super.key,
   });
 
   final PressStates states;
   final Widget child;
+
+  /// Its size under the pointer, 1 is unchanged, and how far it turns there, in radians.
+  final double swell;
+  final double turn;
 
   /// How far it rises on hover, in pixels.
   final double lift;
@@ -79,14 +85,16 @@ class PressMotion extends StatelessWidget {
       return child;
     }
     final pressed = states.pressed;
-    final scale = pressed ? sink : 1.0;
-    final rise = states.hovered && !pressed ? -lift : 0.0;
+    final over = states.hovered && !pressed;
+    final scale = pressed ? sink : (over ? swell : 1.0);
+    final rise = over ? -lift : 0.0;
     return AnimatedContainer(
       duration: pressed ? const Duration(milliseconds: 90) : Motion.base,
       curve: pressed ? Motion.standard : Curves.easeOutBack,
       transformAlignment: Alignment.center,
       transform: Matrix4.translationValues(0, rise, 0)
-        ..multiply(Matrix4.diagonal3Values(scale, scale, 1)),
+        ..multiply(Matrix4.diagonal3Values(scale, scale, 1))
+        ..rotateZ(over ? turn : 0),
       child: child,
     );
   }

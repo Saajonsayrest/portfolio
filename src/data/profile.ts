@@ -7,9 +7,9 @@
 export const site = {
   name: 'Sajon Shrestha',
   title: 'Sajon Shrestha, Flutter and mobile engineer, Kathmandu',
-  tagline: 'Mobile engineer, Flutter on top and native Kotlin underneath.',
+  tagline: 'Mobile engineer. Flutter first, React Native and native Kotlin when a project needs them.',
   description:
-    'Sajon Shrestha is a Flutter and mobile engineer in Kathmandu, Nepal. Seven products across thirteen Google Play listings, one past 100,000 installs. Media playback, subscriptions, release engineering.',
+    'Sajon Shrestha is a Flutter and mobile engineer in Kathmandu, Nepal. Ten products across seventeen Google Play listings, one past 100,000 installs. Media playback, subscriptions, release engineering.',
   url: 'https://sajon.com.np',
   email: 'sajonshrestha5@gmail.com',
   whatsapp: { number: '+977 9867232534', url: 'https://wa.me/9779867232534' },
@@ -29,7 +29,7 @@ export const nav = [
 ];
 
 export const summary = [
-  'Mobile engineer since 2022, Flutter on top and native Kotlin underneath. Seven products across thirteen Google Play listings, one past 100,000 installs.',
+  'Mobile engineer since 2022, Flutter first, with React Native and native Kotlin when a project needs them. Ten products across seventeen Google Play listings, one past 100,000 installs.',
   'I lead mobile delivery for US clients out of Kathmandu, inside a twenty person team, across a twelve hour gap. Client meetings and demos happen on video, in English.',
   'I own the parts teams usually outsource. A forked native video player, subscription billing and the release pipeline itself. Before that, a national internet provider, where a bad release once stopped the support line. That is where the release discipline comes from.',
 ];
@@ -236,8 +236,10 @@ export const projects: Project[] = [
     context: 'Sulav Pay, consumer fintech, Nepal',
     stack: ['Flutter', 'Riverpod', 'LocalAuth', 'AES'],
     period: '2022 to 2023',
+    installs: '5,000+',
     icon: '/icons/ncash.png',
     color: '#102340', // N-Cash store icon navy, 2026-12-26
+    link: { label: 'NCash on Google Play', url: 'https://play.google.com/store/apps/details?id=np.com.ncash' },
     bullets: [
       'A year of new features and fixes on a live wallet. QR payments and the transaction flow, for a market where most users had never held a banking app before.',
       'AES encrypted payloads over a typed Retrofit layer, credentials held behind device authentication. Build configuration and asset work brought the app size down far enough to run on cheap hardware.',
@@ -248,17 +250,20 @@ export const projects: Project[] = [
 export const playListings = [
   { name: 'Classic Tech', installs: '100,000+', url: 'https://play.google.com/store/apps/details?id=com.classic.np.app', note: 'Customer support app, native Kotlin', icon: '/icons/classic-tech.png' },
   { name: 'Classic Engine', installs: '10,000+', url: 'https://play.google.com/store/apps/details?id=com.classic.np.engine', note: 'Staff app, Flutter, migrated from React Native', icon: '/icons/classic-engine.png' },
+  { name: 'NCash', installs: '5,000+', url: 'https://play.google.com/store/apps/details?id=np.com.ncash', note: 'Digital wallet, Flutter', icon: '/icons/ncash.png' },
+  { name: 'Luminate', installs: '1,000+', url: 'https://play.google.com/store/apps/details?id=com.luminate', note: 'Audiobooks and podcasts, React Native', icon: '/icons/luminate.png' },
   { name: 'Caro TV Nepal', installs: '1,000+', url: 'https://play.google.com/store/apps/details?id=com.classic.np.app.carotv', note: 'Live TV, Flutter', icon: '/icons/caro-tv.png' },
   { name: 'Dealer Partner', installs: '1,000+', url: 'https://play.google.com/store/apps/details?id=com.classic.partner.np.app', note: 'Referral and commission app, Flutter', icon: '/icons/dealer-partner.png' },
   { name: 'WiPray', installs: '1,000+', url: 'https://play.google.com/store/apps/details?id=com.wipray.mobile', note: 'Faith social platform, Flutter', icon: '/icons/wipray.png' },
   { name: 'Jeewit Bachan', installs: '1,000+', url: 'https://play.google.com/store/apps/details?id=com.jeewit.bachan', note: 'Devotional audiobooks, React Native', icon: '/icons/jeewit-bachan.png' },
   { name: 'SmartSikshya', installs: 'seven listings', url: 'https://play.google.com/store/apps/developer?id=SmartSoft+Network', note: 'School platform, six school brands plus the base app, Flutter', icon: '/icons/smartsikshya.png' },
+  { name: 'FHCB Affiliate POS', installs: 'new in 2026', url: 'https://play.google.com/store/apps/details?id=com.familyhome.mobile', note: 'Book orders for affiliates, Flutter', icon: '/icons/fhcb-affiliate-pos.png' },
 ];
 
 export const services = [
   {
     title: 'Flutter apps, iOS and Android from one codebase',
-    body: 'From a scoped brief to two store listings. Riverpod or Bloc, clean architecture, tested. Seven products of mine are public on Google Play, thirteen listings in all.',
+    body: 'From a scoped brief to two store listings. Riverpod or Bloc, clean architecture, tested. Ten products I worked on are public on Google Play, seventeen listings in all.',
   },
   {
     title: 'React Native to Flutter migration',

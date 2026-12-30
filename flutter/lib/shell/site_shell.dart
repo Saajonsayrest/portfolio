@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -12,6 +13,7 @@ import '../content/site.dart';
 import '../design/ground.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
+import '../motion/frame_watch.dart';
 import '../platform/dom.dart';
 import '../platform/quiet_semantics.dart';
 import '../showcase/theme_reveal.dart';
@@ -20,6 +22,7 @@ import 'bars.dart';
 import 'bottom_bar.dart';
 import 'command_palette.dart';
 import 'scroll_memory.dart';
+import 'scroll_way.dart';
 import 'top_bar.dart';
 
 /// Wraps every page: the page itself inside a page-level [SelectionArea], the floating top bar over
@@ -44,6 +47,15 @@ class _SiteShellState extends State<SiteShell> {
 
   /// How far down the page is scrolled.
   double _offset = 0;
+
+  /// The same as a share of the page. The line in the border of the name shows it.
+  final ScrollWay _progress = ScrollWay();
+
+  /// Whether the bar at the bottom has stepped back, and where the page last turned round.
+  final ValueNotifier<bool> _back = ValueNotifier<bool>(false);
+  double _turn = 0;
+
+  final FrameWatch _frames = FrameWatch();
 
   /// The blocks of colour under the two bars.
   final BarGround _ground = BarGround();
@@ -103,6 +115,7 @@ class _SiteShellState extends State<SiteShell> {
     _ground.edge.addListener(_paintBrowser);
     FocusManager.instance.addListener(_onFocusMoved);
     _stopListeningToHistory = onBrowserHistoryMove(_memory.markHistoryMove);
+    _frames.start();
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusPageStart());
   }
 
@@ -145,6 +158,9 @@ class _SiteShellState extends State<SiteShell> {
       // its old place when the visitor came back to it through the browser history.
       _memory.leave(oldWidget.location, _offset);
       _offset = _memory.arrive(widget.location);
+      _turn = _offset;
+      _back.value = false;
+      _progress.reset();
       // The new page, not the old button, gets the keyboard.
       _returnFocus = null;
       _lookAtGround();
@@ -165,7 +181,10 @@ class _SiteShellState extends State<SiteShell> {
     }
     FocusManager.instance.removeListener(_onFocusMoved);
     _stopListeningToHistory?.call();
+    _frames.stop();
     _toastTimer?.cancel();
+    _progress.dispose();
+    _back.dispose();
     _selectionFocus.dispose();
     _pageStart.dispose();
     _paletteOpen.dispose();
@@ -182,6 +201,8 @@ class _SiteShellState extends State<SiteShell> {
       _offset = notification.metrics.pixels;
       if (notification is ScrollUpdateNotification) {
         holdSemantics();
+        _frames.scrolled();
+        _follow(notification.metrics);
       }
       // Pulled down past its top, as an iPhone allows, the page leaves the bar for a moment. The
       // bar keeps its colour until the page is back.
@@ -198,6 +219,32 @@ class _SiteShellState extends State<SiteShell> {
       _lookAtGround();
     }
     return false;
+  }
+
+  /// What the two bars show of the way down the page.
+  void _follow(ScrollMetrics page) {
+    final end = page.maxScrollExtent;
+    final at = page.pixels;
+    _progress.follow(page, still: Motion.reduced(context));
+
+    // The bar with the pages steps back while the visitor reads on, and comes forward again as soon
+    // as the page goes up, at the top and at the end.
+    if (at < 120 || at > end - 40 || Motion.reduced(context)) {
+      _turn = at;
+      _back.value = false;
+    } else if (_back.value) {
+      _turn = math.max(_turn, at);
+      if (_turn - at > 16) {
+        _turn = at;
+        _back.value = false;
+      }
+    } else {
+      _turn = math.min(_turn, at);
+      if (at - _turn > 40) {
+        _turn = at;
+        _back.value = true;
+      }
+    }
   }
 
   void _lookAtGround() {
@@ -472,6 +519,7 @@ class _SiteShellState extends State<SiteShell> {
                   location: widget.location,
                   ground: ground,
                   blend: _blend,
+                  progress: _progress,
                   onSearch: kCommandPalette && !isTouchPlatform
                       ? _openPalette
                       : null,
@@ -487,13 +535,28 @@ class _SiteShellState extends State<SiteShell> {
               right: 0,
               child: _behindPalette(
                 order: 2,
-                child: ValueListenableBuilder<Color?>(
-                  valueListenable: _ground.foot,
-                  builder: (context, ground, _) => BottomBar(
-                    location: widget.location,
-                    ground: ground,
-                    blend: _blend,
-                    onFollow: _onFollow,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _back,
+                  builder: (context, back, child) => AnimatedScale(
+                    scale: back ? 0.88 : 1,
+                    alignment: Alignment.bottomCenter,
+                    duration: Motion.reduced(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 320),
+                    curve: Motion.standard,
+                    child: child,
+                  ),
+                  // Only moved, never drawn again for it.
+                  child: RepaintBoundary(
+                    child: ValueListenableBuilder<Color?>(
+                      valueListenable: _ground.foot,
+                      builder: (context, ground, _) => BottomBar(
+                        location: widget.location,
+                        ground: ground,
+                        blend: _blend,
+                        onFollow: _onFollow,
+                      ),
+                    ),
                   ),
                 ),
               ),

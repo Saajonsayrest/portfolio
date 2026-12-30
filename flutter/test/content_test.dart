@@ -27,9 +27,10 @@ const Set<String> _tags = <String>{
 
 void main() {
   group('structure', () {
-    test('has seven projects, seven Play listings and six services', () {
+    test('has seven projects, eleven Play listings and six services', () {
       expect(projects.length, 7);
-      expect(playListings.length, 7);
+      // Seventeen listings with the seven of SmartSikshya.
+      expect(playListings.length, 11);
       expect(services.length, 6);
     });
 
@@ -249,12 +250,12 @@ void main() {
       expect(HomeCopy.headline, headline);
       expect(HomeCopy.heroWide.join(' '), headline);
       expect(HomeCopy.heroLines.join(' '), headline);
-      expect(HomeCopy.proofLines.join(' '), HomeCopy.proofTitle);
     });
 
-    test('Home has words for every featured project and every service', () {
+    test('there are short words for every project and every service', () {
       expect(HomeCopy.cards.keys.toSet(), <String>{
-        for (final project in featuredProjects) project.slug,
+        for (final project in projects) project.slug,
+        familyHome.slug,
       });
       expect(HomeCopy.services.keys.toSet(), <String>{
         for (final service in services) service.id,
@@ -262,7 +263,7 @@ void main() {
     });
 
     test('a card states only what the profile states', () {
-      for (final project in featuredProjects) {
+      for (final project in projects) {
         final fact = HomeCopy.cards[project.slug]!.fact;
         final installs = project.installs;
         final status = project.status;
@@ -298,14 +299,19 @@ void main() {
         hasLength(heroApps.length),
       );
       // The visitor scrolls through all of them before the page goes on.
-      expect(heroApps.length, inInclusiveRange(4, 6));
-      const numbers = <int, String>{4: 'Four', 5: 'Five', 6: 'Six'};
-      expect(HomeCopy.reelTitle, '${numbers[heroApps.length]} real apps');
+      expect(heroApps.length, inInclusiveRange(4, 8));
+      // The line on the card names apps that are really on the phone, and not all of them.
+      expect(HomeCopy.reelHint, endsWith(' and more'));
+      final named = HomeCopy.reelHint.replaceFirst(' and more', '').split(', ');
+      expect(named.length, lessThan(heroApps.length));
+      expect(heroApps.map((app) => app.name), containsAll(named));
       for (final app in heroApps) {
-        final project = projectBySlug(app.slug)!;
+        final project = app.slug == familyHome.slug
+            ? familyHome
+            : projectBySlug(app.slug)!;
         // A poster has a phone of its own in it, so only its screen can be on this phone.
         if (project.posters) {
-          expect(app.screen, 'assets/reel/${app.slug}.webp');
+          expect(app.screen, startsWith('assets/reel/${app.slug}'));
         }
         expect(app.fact, isNot(contains('null')), reason: app.slug);
         expect(File(app.screen).existsSync(), isTrue, reason: app.screen);

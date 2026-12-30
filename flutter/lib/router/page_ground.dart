@@ -16,12 +16,12 @@ Color? pageGround(SiteColors colours, String path) {
     ['about'] ||
     ['contact'] ||
     ['cv'] ||
-    ['services'] => colours.heroGround,
+    ['services'] ||
+    ['work'] => colours.heroGround,
     ['work', final slug] => switch (projectBySlug(slug)) {
       final project? => projectGround(project),
       null => colours.heroGround,
     },
-    ['work'] => null,
     // No page here: the 404 page has the hero's colour.
     _ => colours.heroGround,
   };

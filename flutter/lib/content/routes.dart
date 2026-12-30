@@ -8,15 +8,20 @@ class RouteMeta {
   const RouteMeta({
     required this.path,
     required this.title,
+    String? shareTitle,
     this.description = '',
     this.ogImage = '/og/home.png',
-  });
+  }) : shareTitle = shareTitle ?? title;
 
   /// Canonical path with a trailing slash, for example `/work/`.
   final String path;
 
-  /// Browser tab title, 60 characters at most.
+  /// Browser tab title. Short, because a tab shows about 25 characters and cuts the rest.
   final String title;
+
+  /// Title in a link preview, where there is room for more. The same as [title] when nothing else is
+  /// given.
+  final String shareTitle;
 
   /// Meta description, 155 characters at most. Written in `copy.dart`.
   final String description;
@@ -70,7 +75,8 @@ String _description(String path) => routeDescriptions[path] ?? '';
 final List<RouteMeta> siteRoutes = <RouteMeta>[
   RouteMeta(
     path: '/',
-    title: 'Sajon Shrestha, Flutter and mobile engineer, Kathmandu',
+    title: '${site.name} | Flutter',
+    shareTitle: 'Sajon Shrestha, Flutter and mobile engineer, Kathmandu',
     description: _description('/'),
   ),
   RouteMeta(
@@ -99,7 +105,8 @@ final List<RouteMeta> siteRoutes = <RouteMeta>[
   ),
   RouteMeta(
     path: '/contact/',
-    title: _tab('Start a project'),
+    title: _tab('Contact'),
+    shareTitle: _tab('Start a project'),
     description: _description('/contact/'),
     ogImage: '/og/contact.png',
   ),

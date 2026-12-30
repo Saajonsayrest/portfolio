@@ -1,65 +1,45 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../content/copy.dart';
 import '../../content/profile.dart';
 import '../../design/breakpoints.dart';
 import '../../design/ground.dart';
 import '../../design/project_colour.dart';
+import '../../design/project_name.dart';
 import '../../design/shape.dart';
+import '../../design/tokens.dart';
 import '../../design/typography.dart';
-import '../../showcase/xray.dart';
-import '../../showcase/xray_labels.dart';
-import '../../widgets/app_icon.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/heading.dart';
-import '../../widgets/responsive.dart';
-import '../../widgets/reveal.dart';
-import '../../widgets/stretch_title.dart';
+import 'rolling_number.dart';
+import 'store_icons.dart';
 import 'work_phones.dart';
 
-/// The featured projects, each on a full block of its own colour.
+/// The projects of the Work page, each on a full block of its own colour.
 ///
 /// All blocks have the same height and the same arrangement, and they scroll with the page at the
-/// page's own speed. Nothing slides, shrinks or drifts on its own, so the scroll feels the same from
-/// the first block to the last (Sajon, 2026-12-26).
-class WorkSection extends StatelessWidget {
-  const WorkSection({super.key});
+/// page's own speed, so the scroll feels the same from the first block to the last (Sajon,
+/// 2026-12-26). What comes alive on them is tied to the scroll: the icons get installed, the name
+/// opens and the phones come in. When the page stands still, so do they. Only the number counts to its
+/// end by itself, so it is never read half way.
+///
+/// They stood on Home until 2026-12-30. There the phone of the first screen shows the same apps.
+class ProjectBlocks extends StatelessWidget {
+  const ProjectBlocks({required this.projects, super.key});
+
+  final List<Project> projects;
 
   @override
-  Widget build(BuildContext context) {
-    final layout = context.layout;
-    return XrayLabel(
-      entry: Xray.homeWork,
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: layout.sectionPadding / 2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            SiteContainer(
-              child: Reveal(
-                child: Heading(
-                  level: 2,
-                  child: Text(HomeCopy.workTitle, style: context.type.h2),
-                ),
-              ),
-            ),
-            SizedBox(height: layout.isCompact ? 24 : 40),
-            for (final project in featuredProjects)
-              ProjectBlock(project: project),
-            SizedBox(height: layout.isCompact ? 20 : 32),
-            const SiteContainer(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: GhostButton(label: HomeCopy.workAll, href: '/work/'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      for (final project in projects)
+        ProjectBlock(key: ValueKey<String>(project.slug), project: project),
+    ],
+  );
 }
 
 /// One project on its own ground: icon, name, one line, a fact, the link, and its phones.
@@ -74,10 +54,20 @@ class ProjectBlock extends StatelessWidget {
     return GroundBlock(
       color: projectGround(project),
       topGap: false,
-      child: RepaintBoundary(
-        child: plan.beside
-            ? _Beside(project: project, plan: plan)
-            : _Stacked(project: project, plan: plan),
+      // All of the block opens the project. The button in it says so to the keyboard and a screen
+      // reader, so they do not meet the link twice.
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () => GoRouter.of(context).go(blockHref(project)),
+          child: RepaintBoundary(
+            child: plan.beside
+                ? _Beside(project: project, plan: plan)
+                : _Stacked(project: project, plan: plan),
+          ),
+        ),
       ),
     );
   }
@@ -128,11 +118,8 @@ class _Plan {
       layout.width > layout.height &&
       (layout.isWide || (layout.isShort && layout.width >= 540));
 
-  /// Height of a block with the words beside the phones: most of the window, so one project fills
-  /// it and the next one already shows.
-  double get height => layout.isShort
-      ? 372
-      : (layout.height * 0.8).clamp(620.0, 780.0).toDouble();
+  /// The tallest a phone beside the words may be, so a block fits in the window.
+  double get tallest => (layout.height * 0.7).clamp(300.0, 560.0).toDouble();
 
   /// The width words may use, in the middle of the block.
   double get text => math.min(width - pad * 2, SiteLayout.contentMaxWidth);
@@ -140,27 +127,17 @@ class _Plan {
   /// From the block's edge to the words.
   double get side => (width - text) / 2;
 
-  /// Above the icon.
+  /// Above the icon, and under the pictures.
   double get top =>
-      layout.isShort ? 32 : (layout.isWide ? 72 : (layout.isMedium ? 56 : 36));
-
-  /// Under the link, when the words stand beside the phones.
-  double get bottom => layout.isShort ? 28 : 56;
+      layout.isShort ? 24 : (layout.isWide ? 56 : (layout.isMedium ? 48 : 32));
 
   double get icon => layout.isShort ? 48 : (layout.isCompact ? 60 : 72);
 
   /// Width of the words when they stand beside the phones.
-  double get column => text * 0.425;
+  double get column => text * 0.36;
 
   /// Between that column and the phones.
   double get gap => text * 0.05;
-
-  /// The font size that makes every name as wide as [room], from the short WiPray in its widest
-  /// letters to the long SmartSikshya in narrow ones.
-  double nameSize(double room) => scale > 1.3
-      // Large text is not stretched. The longest name still has to fit in one line.
-      ? math.min(room / 5.7, math.min(room / 4.3, 240) / scale)
-      : math.min(room / 5.7, 150);
 
   TextStyle lineStyle(SiteType type) => layout.isShort ? type.body : type.lede;
 
@@ -181,50 +158,56 @@ class _Beside extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final short = plan.layout.isShort;
-    final group = PhoneGroup(
-      project,
-      room: plan.text - plan.column - plan.gap,
-      height: plan.height - plan.top,
-      most: 3,
-      spread: 1.98,
+    final room = plan.text - plan.column - plan.gap;
+    PhoneGroup groupOf(Project project) =>
+        PhoneGroup(project, room: room, height: plan.tallest, most: 3);
+    final group = groupOf(project);
+    final heights = _wordHeights(
+      context,
+      plan,
+      nameRoom: plan.column,
+      room: plan.column,
     );
-    return Stack(
-      children: <Widget>[
-        Positioned(
-          right: plan.side,
-          bottom: 0,
-          child: WorkPhones(project: project, group: group),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(plan.side, plan.top, 0, plan.bottom),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: plan.height - plan.top - plan.bottom,
-              maxWidth: plan.column,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    _Name(project: project, plan: plan, room: plan.column),
-                    SizedBox(height: short ? 10 : 20),
-                    _Line(project: project, plan: plan),
-                  ],
-                ),
-                Padding(
-                  padding: EdgeInsets.only(top: short ? 10 : 20),
-                  child: _FactAndLink(project: project, plan: plan),
-                ),
-              ],
+    final own = heights(project);
+    final spare =
+        _highestOfAll((p) => heights(p).name) -
+        own.name +
+        _highestOfAll((p) => heights(p).line) -
+        own.line +
+        _highestOfAll((p) => heights(p).fact) -
+        own.fact;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: plan.side, vertical: plan.top),
+      child: Row(
+        children: <Widget>[
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: spare / 2),
+            child: SizedBox(
+              width: plan.column,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _Name(project: project, plan: plan, room: plan.column),
+                  SizedBox(height: short ? 10 : 18),
+                  _Line(project: project, plan: plan),
+                  SizedBox(height: short ? 14 : 24),
+                  _FactAndLink(project: project, plan: plan),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+          SizedBox(width: plan.gap),
+          Expanded(
+            child: SizedBox(
+              height: _highestOfAll((p) => groupOf(p).height),
+              child: Center(
+                child: WorkPhones(project: project, group: group),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -241,44 +224,44 @@ class _Stacked extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = plan.layout.isCompact;
-    final type = context.type;
-    final scaler = MediaQuery.textScalerOf(context);
 
     // Two columns under the name once both have room for their words.
     final columns = plan.text / plan.scale >= 520;
     final room = columns ? (plan.text - plan.pad) / 2 : plan.text;
-    double highest(String Function(CardCopy) words, TextStyle style) =>
-        featuredProjects
-            .map(
-              (project) => _measure(
-                words(HomeCopy.cards[project.slug]!),
-                style,
-                scaler,
-                plan.lineRoom(room),
-              ).height,
-            )
-            .reduce(math.max);
-
+    final heights = _wordHeights(
+      context,
+      plan,
+      nameRoom: plan.text,
+      room: room,
+    );
+    final own = heights(project);
+    final highestLine = _highestOfAll((p) => heights(p).line);
+    final highestFact = _highestOfAll((p) => heights(p).fact);
+    // Side by side, the line and the fact hold each other's room. One above the other they do not,
+    // and what a short text leaves over goes under the phones, never between two lines.
+    final spare =
+        _highestOfAll((p) => heights(p).name) -
+        own.name +
+        (columns ? 0 : highestLine - own.line + highestFact - own.fact);
     final line = ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: highest((card) => card.line, plan.lineStyle(type)),
-      ),
+      constraints: BoxConstraints(minHeight: columns ? highestLine : 0),
       child: _Line(project: project, plan: plan),
     );
     final rest = _FactAndLink(
       project: project,
       plan: plan,
-      factHeight: highest((card) => card.fact, plan.factStyle(type)),
+      factHeight: columns ? highestFact : 0,
     );
 
     final phones = plan.width - (compact ? 14 : plan.pad) * 2;
-    final group = PhoneGroup(
+    PhoneGroup groupOf(Project project) => PhoneGroup(
       project,
       room: phones,
-      height: math.min(phones * (compact ? 1.12 : 0.86), 640),
+      height: 560,
       most: compact ? 2 : 3,
-      spread: compact ? 1.5 : 1.8,
+      gap: compact ? 10 : 16,
     );
+    final group = groupOf(project);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -303,16 +286,20 @@ class _Stacked extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(height: compact ? 32 : 48),
-        Center(
-          child: WorkPhones(project: project, group: group),
+        SizedBox(height: compact ? 28 : 40),
+        SizedBox(
+          height: _highestOfAll((p) => groupOf(p).height),
+          child: Center(
+            child: WorkPhones(project: project, group: group),
+          ),
         ),
+        SizedBox(height: (compact ? 20 : plan.top) + spare),
       ],
     );
   }
 }
 
-/// The icon and the stretched name.
+/// The icons and the name.
 class _Name extends StatelessWidget {
   const _Name({required this.project, required this.plan, required this.room});
 
@@ -322,33 +309,24 @@ class _Name extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = project.icon;
-    final size = plan.nameSize(room);
-    Widget name = StretchTitle(
-      lines: <String>[HomeCopy.cards[project.slug]!.name],
-      size: size,
-      level: 2,
-    );
-    if (plan.scale <= 1.3) {
-      // A short name grows a little to fill its line. The box stays the same for every project.
-      name = SizedBox(
-        height: size * plan.scale,
-        child: OverflowBox(
-          alignment: Alignment.bottomLeft,
-          maxHeight: double.infinity,
-          child: name,
-        ),
-      );
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        if (icon != null) ...<Widget>[
-          AppIcon(icon, size: plan.icon, ground: projectGround(project)),
-          SizedBox(height: plan.layout.isShort ? 14 : 24),
-        ],
-        name,
+        StoreIcons(
+          project: project,
+          size: plan.icon,
+          room: room,
+          gap: plan.layout.isShort ? 10 : (plan.layout.isCompact ? 14 : 18),
+        ),
+        SizedBox(height: plan.layout.isShort ? 10 : 20),
+        Heading(
+          level: 2,
+          child: ProjectName(
+            HomeCopy.cards[project.slug]!.name,
+            style: projectNameStyle(plan.layout, context.colors.text),
+          ),
+        ),
       ],
     );
   }
@@ -421,6 +399,10 @@ class _Line extends StatelessWidget {
   }
 }
 
+String _linkWords(Project project) => blockHref(project).startsWith('/apps/')
+    ? HomeCopy.appLink
+    : HomeCopy.chapterLink;
+
 /// Installs, brands or status, and the way to the case study.
 class _FactAndLink extends StatelessWidget {
   const _FactAndLink({
@@ -444,18 +426,52 @@ class _FactAndLink extends StatelessWidget {
       children: <Widget>[
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: factHeight),
-          child: Text(card.fact, style: plan.factStyle(context.type)),
+          child: RollingNumber(card.fact, style: plan.factStyle(context.type)),
         ),
         SizedBox(height: plan.layout.isShort ? 12 : 20),
         GhostButton(
-          label: HomeCopy.chapterLink,
-          href: project.path,
-          semanticLabel: '${HomeCopy.chapterLink}, ${card.name}',
+          label: _linkWords(project),
+          href: blockHref(project),
+          semanticLabel: '${_linkWords(project)}, ${card.name}',
         ),
       ],
     );
   }
 }
+
+/// How high the name, the line and the fact of a project are in this window.
+({double name, double line, double fact}) Function(Project) _wordHeights(
+  BuildContext context,
+  _Plan plan, {
+  required double nameRoom,
+  required double room,
+}) {
+  final type = context.type;
+  final scaler = MediaQuery.textScalerOf(context);
+  final nameStyle = projectNameStyle(plan.layout, context.colors.text);
+  return (project) {
+    final card = HomeCopy.cards[project.slug]!;
+    double height(String words, TextStyle style) =>
+        _measure(words, style, scaler, plan.lineRoom(room)).height;
+    return (
+      name: _measure(
+        card.name,
+        fitName(card.name, nameStyle, scaler, nameRoom),
+        scaler,
+        nameRoom,
+      ).height,
+      line: height(card.line, plan.lineStyle(type)),
+      fact: height(card.fact, plan.factStyle(type)),
+    );
+  };
+}
+
+/// The largest [measure] of any project, so all blocks keep one height.
+double _highestOfAll(double Function(Project) measure) => <Project>[
+  ...projects,
+  ...classicBlocks,
+  familyHome,
+].map(measure).reduce(math.max);
 
 Size _measure(String words, TextStyle style, TextScaler scaler, double room) {
   final painter = TextPainter(

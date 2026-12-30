@@ -48,28 +48,6 @@ void Function() onBrowserHistoryMove(void Function() onMove) {
   return () => web.window.removeEventListener('popstate', listener);
 }
 
-/// True while the static page (web/index.html) still covers the app, so nobody can see an entrance
-/// animation play. `web/flutter_bootstrap.js` adds the `app-ready` class when it fades the app in.
-///
-/// An entrance that nobody sees only delays the fade, so the entrances skip themselves while this
-/// is true and the swap can happen as soon as the first screen is painted.
-bool shellStillCovers() =>
-    web.document.documentElement?.classList.contains('app-ready') == false;
-
-/// Calls [onShown] as soon as the visitor can see the app: at once when nothing covers it, or when
-/// `web/flutter_bootstrap.js` fades the static page away and fires `app-shown`.
-void onceAppShown(void Function() onShown) {
-  if (!shellStillCovers()) {
-    onShown();
-    return;
-  }
-  web.window.addEventListener(
-    'app-shown',
-    ((web.Event _) => onShown()).toJS,
-    web.AddEventListenerOptions(once: true),
-  );
-}
-
 /// Paints the browser's own bar (Safari and Chrome on a phone) in the colour at the top of the
 /// page, given as 0xRRGGBB.
 void paintBrowserBar(int rgb) {
@@ -77,12 +55,6 @@ void paintBrowserBar(int rgb) {
   web.document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', '#$hex');
-}
-
-/// Tells the page that the pictures of the first screen are loaded, so the fade-in can start. The
-/// page waits at most one second for this and then fades in anyway.
-void announceFirstScreenReady() {
-  web.window.dispatchEvent(web.Event('flutter-first-screen-ready'));
 }
 
 const String _themeKey = 'theme';
@@ -102,8 +74,7 @@ bool readStoredDarkTheme() {
 
 /// Dark stores `theme=dark`. Light is the default, so choosing it removes the key.
 ///
-/// It also tells the page, so the browser's address bar colour follows the choice and the static
-/// shell (hidden, but still in the page) matches if it is ever shown again.
+/// It also tells the page, so the colour of the browser's own bar follows the choice.
 void writeStoredDarkTheme({required bool dark}) {
   try {
     if (dark) {

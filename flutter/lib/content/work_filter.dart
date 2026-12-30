@@ -39,5 +39,45 @@ List<Project> filterProjects(String? param) {
   ];
 }
 
+/// The order of the blocks of `/work/`: what catches the eye first, so the best looking screens and
+/// the biggest numbers lead and the plain staff apps close (Sajon, 2026-12-30). Two neighbours never
+/// share a colour.
+const List<String> _showOrder = <String>[
+  'wipray',
+  'we-preach',
+  'luminate',
+  'smartsikshya',
+  'classic-tech',
+  'jeewit-bachan',
+  'caro-tv-nepal',
+  'ncash',
+  'dealer-partner',
+  'family-home',
+  'classic-engine',
+];
+
+int _placeOf(Project project) {
+  final at = _showOrder.indexOf(project.slug);
+  return at < 0 ? _showOrder.length : at;
+}
+
+/// The blocks of `/work/`: [filterProjects], with Classic Tech's apps each on its own block and
+/// Family Home among them, in [_showOrder].
+List<Project> workBlocks(String? param) {
+  final term = filterTerm(param);
+  final shown = <Project>[
+    for (final project in projects)
+      for (final block
+          in project.slug == 'classic-tech'
+              ? classicBlocks
+              : <Project>[project])
+        if (projectMatches(block, term)) block,
+  ];
+  if (projectMatches(familyHome, term)) {
+    shown.add(familyHome);
+  }
+  return shown..sort((a, b) => _placeOf(a).compareTo(_placeOf(b)));
+}
+
 /// The address of `/work/` with the chip for [term] chosen. No `?f=` for "All".
 String workPathFor(String term) => term.isEmpty ? '/work/' : '/work/?f=$term';

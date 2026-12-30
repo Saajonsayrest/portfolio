@@ -164,7 +164,7 @@ void main() {
 
   test('every file in the two folders is shown somewhere on the site', () {
     final used = <String>{
-      for (final project in projects) ...<String>[
+      for (final project in <Project>[...projects, familyHome]) ...<String>[
         ?project.icon,
         ...project.screenshots,
       ],

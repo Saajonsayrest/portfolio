@@ -4,17 +4,22 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sajon_portfolio/content/bright.dart';
 import 'package:sajon_portfolio/content/copy.dart';
+import 'package:sajon_portfolio/content/mark.dart';
 import 'package:sajon_portfolio/content/profile.dart';
 import 'package:sajon_portfolio/content/routes.dart';
 import 'package:sajon_portfolio/content/site.dart';
 import 'package:sajon_portfolio/content/static_pages.dart';
+import 'package:sajon_portfolio/content/static_parts.dart';
 import 'package:sajon_portfolio/design/breakpoints.dart';
 import 'package:sajon_portfolio/design/ground.dart';
 import 'package:sajon_portfolio/design/project_colour.dart';
 import 'package:sajon_portfolio/design/shape.dart';
 import 'package:sajon_portfolio/design/tokens.dart';
 import 'package:sajon_portfolio/design/typography.dart';
+import 'package:sajon_portfolio/showcase/studio_phone.dart';
+import 'package:sajon_portfolio/showcase/studio_screen.dart';
 import 'package:sajon_portfolio/widgets/stretch_title.dart';
 
 /// Width of [text] in one line, with the site's real fonts (test/flutter_test_config.dart).
@@ -42,6 +47,8 @@ Color colourOf(String hex) =>
 void main() {
   final template = File('web/index.html').readAsStringSync();
   final bootstrap = File('web/flutter_bootstrap.js').readAsStringSync();
+  final script = File('web/site.js').readAsStringSync();
+  final demo = File('web/demo.js').readAsStringSync();
   final manifest = jsonDecode(
     File('web/manifest.json').readAsStringSync(),
   ) as Map<String, Object?>;
@@ -68,15 +75,13 @@ void main() {
   }
 
   group('web/index.html', () {
-    test('has the markers once each, the base href, the host element and the loader', () {
+    test('has the markers once each, the base href and the script', () {
       expect(headMarker.allMatches(template).length, 1);
       expect(shellMarker.allMatches(template).length, 1);
       expect(template, contains('<base href="\$FLUTTER_BASE_HREF">'));
-      expect(template, contains('<div id="app"></div>'));
-      expect(
-        template,
-        contains('<script src="flutter_bootstrap.js" async></script>'),
-      );
+      expect(template, contains('<script src="site.js" defer></script>'));
+      // The engine must never come with the page itself. demo.js fetches it after the page.
+      expect(template, isNot(contains('flutter_bootstrap.js')));
       expect(template, contains('<html lang="en" data-theme="light">'));
     });
 
@@ -122,21 +127,14 @@ void main() {
       });
     }
 
-    test('the hairline is the token line colour, as a fraction', () {
-      for (final (selector, c) in <(String, SiteColors)>[
-        (':root', SiteColors.light),
-        ('[data-theme="dark"] {', SiteColors.dark),
-      ]) {
-        final value = variable(block(selector), 'line');
-        final parts = RegExp(r'[\d.]+')
-            .allMatches(value)
-            .map((m) => double.parse(m.group(0)!))
-            .toList();
-        expect(parts[0], closeTo(c.line.r * 255, 0.5), reason: selector);
-        expect(parts[1], closeTo(c.line.g * 255, 0.5), reason: selector);
-        expect(parts[2], closeTo(c.line.b * 255, 0.5), reason: selector);
-        expect(parts[3], closeTo(c.line.a, 0.01), reason: selector);
-      }
+    test('no thin lines stand between the items of a list', () {
+      // Space, size and colour separate things here. A line under each item looked machine made.
+      expect(
+        template,
+        isNot(
+          matches(RegExp(r'border-(top|bottom|block)[a-z-]*: *(1|1\.5|2)px')),
+        ),
+      );
     });
 
     test('the strip of paper, the corners and the side space are the ones of the app', () {
@@ -235,6 +233,8 @@ void main() {
       final fonts = RegExp(r'asset: (assets/fonts/\S+)')
           .allMatches(pubspec)
           .map((m) => 'assets/${m.group(1)!}')
+          // One file has two names (see pubspec.yaml).
+          .toSet()
           .toList();
       expect(urls, fonts);
       final preloads = RegExp(
@@ -247,88 +247,117 @@ void main() {
       expect(block('@font-face {'), contains('font-weight: 100 900'));
     });
 
-    test('the app is hidden and not clickable until it is ready', () {
-      final hidden = block('#app {');
+    test('the live phone is out of reach until it is there', () {
+      final hidden = block('.sh-live {');
       expect(hidden, contains('opacity: 0'));
       expect(hidden, contains('pointer-events: none'));
       expect(
-        template,
-        contains('html.app-ready #app { opacity: 1; pointer-events: auto; }'),
+        block('.sh-live.on {'),
+        allOf(contains('opacity: 1'), contains('pointer-events: auto')),
       );
+      // A finger that moves up or down on it scrolls the page.
+      expect(
+        block('.sh-live, .sh-live * {'),
+        contains('touch-action: pan-y !important'),
+      );
+    });
+
+    test('nothing covers the page while it loads', () {
+      expect(template, isNot(contains('loader"')));
+      expect(template, isNot(contains('#loader')));
+    });
+
+    test('the bars let a tap between them through to the page', () {
+      expect(block('#bars { --bar'), contains('pointer-events: none'));
+    });
+
+    test('nothing moves for ever', () {
+      // The ring only moves with the scroll, and so does everything else.
+      expect(template, isNot(contains('infinite')));
+      expect(script, isNot(contains('setInterval')));
     });
 
     test(
-      'the hidden shell stays in the page, clipped and never display:none',
+      'the glass is on the bars themselves, with an answer for every wish',
       () {
-        final rule = block('html.shell-hidden #shell');
-        expect(rule, contains('clip-path'));
-        expect(rule, isNot(contains('display')));
+        // A name for the page change on a bar, and the glass has nothing behind it to blur.
+        expect(
+          block('.glass::before {'),
+          contains('-webkit-backdrop-filter: blur('),
+        );
+        expect(template, isNot(contains('view-transition-name')));
+        expect(template, contains('prefers-reduced-transparency: reduce'));
+        expect(template, contains('prefers-contrast: more'));
+        expect(
+          block('.calm .glass::before {'),
+          contains('backdrop-filter: none'),
+        );
       },
     );
 
-    test('the loader covers the page only with scripts on, and only until the app is ready', () {
-      // Without scripts nothing adds .js, so the plain page is all there is.
-      expect(block('#loader {'), contains('display: none'));
-      expect(template, contains("root.classList.add('js')"));
-      final shown = block('html.js #loader');
-      expect(shown, contains('position: fixed'));
-      expect(shown, contains('background: var(--bg)'));
-      expect(block('html.shell-hidden #loader'), contains('display: none'));
-      expect(template, contains('html.app-failed #loader'));
-      // Hidden from screen readers, which read the plain page behind it.
-      expect(template, contains('<div id="loader" aria-hidden="true">'));
+    test('the scroll timeline of the hero ignores the scroll padding', () {
+      // Without the inset the hero ran 100 pixels ahead of the page.
+      expect(template, contains('view-timeline: --reel block 0px;'));
     });
 
-    test('the loader is the name and a thin line, with no picture', () {
-      final loader = template.substring(
-        template.indexOf('<div id="loader"'),
-        template.indexOf('<div id="app">'),
-      );
-      expect(loader, contains('>${site.name}</div>'));
-      expect(loader, contains('class="line"'));
-      expect(loader, isNot(contains('<svg')));
-      expect(loader, isNot(contains('<img')));
-    });
-
-    test(
-      'the loader stands on the block the page starts with, in the same place',
-      () {
-        expect(block('html.js #loader'), contains('padding: var(--inset)'));
-        final ground = block('#loader .block');
-        expect(ground, contains('border-radius: var(--corner)'));
-        expect(ground, contains('var(--top, var(--bg))'));
-        expect(ground, contains('var(--top-end, var(--bg))'));
-        expect(ground, contains('color: var(--top-words, var(--text))'));
-      },
-    );
-
-    test('with reduced motion the loader bar stands still', () {
+    test('a screen that goes away in the hero stays solid', () {
+      // A see-through screen let the ones under it shine through, with their words.
+      expect(block('.sh-scr {'), contains('background: #'));
+      expect(block('@keyframes sh-under'), isNot(contains('opacity')));
       expect(
         template,
-        contains('prefers-reduced-motion: reduce) { #loader .line::after'),
+        contains('.sh-scr + .sh-scr:not(:last-child) img { animation: sh-dim'),
       );
     });
 
-    test('the loader lies under the app and over the plain page', () {
-      int zIndex(String rule) =>
-          int.parse(RegExp(r'z-index: (\d+)').firstMatch(rule)!.group(1)!);
+    test('a phone has one shadow, because Safari draws two with a square', () {
+      final shadows = RegExp(
+        r'\.sh-(?:phone, \.sh-poster|device) \{[^}]*box-shadow: ([^;]+);',
+      ).allMatches(template).map((match) => match.group(1)!).toList();
+      expect(shadows, hasLength(2));
+      for (final shadow in shadows) {
+        expect('rgba('.allMatches(shadow), hasLength(1), reason: shadow);
+      }
+    });
+
+    test('the hero takes the height of the window from one place', () {
+      // site.js measures it, because a new tab of Safari can give a wrong 100svh.
+      expect(block('.sh-hero { --t'), contains('--high: 100svh;'));
+      expect('100svh'.allMatches(template), hasLength(1));
+      expect(script, contains("hero.style.setProperty('--high'"));
       expect(
-        zIndex(block('html.js #loader')),
-        lessThan(zIndex(block('#app {'))),
+        block('.sh-hero { --t'),
+        contains('--step: calc(var(--part) * var(--high))'),
+      );
+      expect(
+        script,
+        contains("step: high * parseFloat(look.getPropertyValue('--part'))"),
       );
     });
 
-    test('a slow or failed start gives the plain page back', () {
-      // The head script gives up after ten seconds, and a start that throws does at once.
-      expect(template, contains("root.classList.add('app-failed')"));
-      expect(template, contains('}, 10000);'));
-      expect(bootstrap, contains("root.classList.add('app-failed')"));
-    });
-
-    test('reduced motion turns the fade off', () {
+    test('with less motion nothing slides or grows', () {
       expect(
         template,
-        contains('prefers-reduced-motion: reduce) { #app, .sh-listings li {'),
+        contains('prefers-reduced-motion: reduce) { .sh-listings li, .sh-pill'),
+      );
+      expect(
+        template,
+        contains(
+          'prefers-reduced-motion: reduce) { #bars, #bars * { transition: none',
+        ),
+      );
+    });
+
+    test('the phones of About stand whole before their block ends', () {
+      expect(
+        block('.sh-fan > :nth-child(n) { animation-name'),
+        contains('animation-range: entry 0% entry 96%'),
+      );
+      // The rule that holds the phone of a first screen must not push another phone down.
+      expect(template, contains('.sh-hold > .sh-device { position: sticky;'));
+      expect(
+        template,
+        isNot(contains(RegExp(r'\n\s*\.sh-device \{[^}]*sticky'))),
       );
     });
 
@@ -430,18 +459,6 @@ void main() {
       expect(
         block('[data-theme="dark"] .sh-block, [data-theme="dark"] .sh-foot {'),
         contains('at $x% $y%, var(--glow), var(--dusk) $middle%, var(--night)'),
-      );
-      expect(
-        block('[data-theme="dark"] #loader .block {'),
-        allOf(
-          contains(
-            'calc(${light.radius} * (min(100vw, 100vh) - 2 * var(--inset)))',
-          ),
-          contains('at $x% $y%, var(--top-glow, var(--bg)), '),
-          contains(
-            'var(--top-dusk, var(--bg)) $middle%, var(--top-night, var(--bg))',
-          ),
-        ),
       );
     });
 
@@ -614,7 +631,6 @@ void main() {
     test('no word of a section title is wider than the page', () {
       final style = displayStyle(size: 36, stretch: 84, color: SiteColors.ink);
       for (final title in <String>[
-        HomeCopy.proofTitle,
         HomeCopy.workTitle,
         HomeCopy.servicesTitle,
         HomeCopy.aboutTitle,
@@ -640,22 +656,39 @@ void main() {
       }
     });
 
-    test('the name and the button stand on one line in the header', () {
-      TextStyle text(double size, double weight) => TextStyle(
-        fontFamily: kTextFamily,
-        fontSize: size,
-        fontVariations: <FontVariation>[FontVariation('wght', weight)],
+    test('the name and the theme switch stand on one line', () {
+      // The sizes of the smallest phone, and of .bar-theme and #bars.
+      expect(
+        block('.bar-me {'),
+        contains('padding: 0 22px 0 calc(var(--bar) / 2 - 14px)'),
       );
-      // The sizes and the space of .sh-top, .sh-brand and .sh-start.
-      expect(block('.sh-top {'), contains('padding: 8px 8px 8px 20px'));
-      expect(block('.sh-top .sh-brand {'), contains('font-size: 18px'));
-      expect(block('.sh-top .sh-start {'), contains('padding: 0 14px'));
-      final used =
-          widthOf(site.name, text(18, 750)) +
-          8 +
-          widthOf(ShellCopy.start, text(15, 650)) +
-          2 * 14;
-      expect(used, lessThan(320 - 2 * 8 - 28 - 4));
+      expect(block('.bar-me {'), contains('font: 720 21px/1'));
+      expect(block('.bar-mark {'), contains('width: 28px'));
+      expect(block('#bars { --bar'), contains('--bar: 52px; --edge: 16px'));
+      final name = widthOf(
+        ShellCopy.name,
+        displayStyle(size: 21, weight: 720, color: SiteColors.ink),
+      );
+      final me = 12 + 28 + 10 + name + 22;
+      expect(16 + me + 52 + 16, lessThan(320 - 12));
+    });
+
+    test('the four pages and the button fit in the bar at the bottom', () {
+      // The bar is 8 from each edge, with 6 inside. Each page gets the same share.
+      final words = TextStyle(
+        fontFamily: kTextFamily,
+        fontSize: 15,
+        fontVariations: const <FontVariation>[FontVariation('wght', 620)],
+      );
+      final start = widthOf(ShellCopy.startShort, words) + 2 * 14 + 6;
+      final share = (320 - 2 * 8 - 2 * 6 - start) / mainNav.length;
+      for (final item in mainNav) {
+        expect(
+          widthOf(item.label, words.copyWith(fontSize: 12)),
+          lessThan(share),
+          reason: item.label,
+        );
+      }
     });
   });
 
@@ -665,76 +698,255 @@ void main() {
       expect(bootstrap, contains('{{flutter_build_config}}'));
     });
 
-    test('loads into #app and sends no font request to Google', () {
-      expect(bootstrap, contains("getElementById('app')"));
-      expect(bootstrap, contains('hostElement'));
-      expect(bootstrap, contains("fontFallbackBaseUrl: '/fallback-fonts/'"));
-      expect(bootstrap, isNot(contains('gstatic')));
-      expect(bootstrap, isNot(contains('googleapis')));
-    });
+    test(
+      'runs in the phone of Services and sends no font request to Google',
+      () {
+        // The second one is the whole site as one app, for `flutter run`.
+        expect(
+          bootstrap,
+          contains(
+            "hostElement: document.querySelector('.sh-live') || "
+            "document.getElementById('app')",
+          ),
+        );
+        expect(bootstrap, contains("fontFallbackBaseUrl: '/fallback-fonts/'"));
+        expect(bootstrap, isNot(contains('gstatic')));
+        expect(bootstrap, isNot(contains('googleapis')));
+      },
+    );
 
     test('has no service worker, which Flutter has retired', () {
       expect(bootstrap, isNot(contains('serviceWorker')));
     });
 
-    test('swaps soon after the first frame, with a second way in', () {
-      expect(bootstrap, contains("'flutter-first-frame'"));
-      expect(bootstrap, contains('setTimeout(swap, settle)'));
-      // The app skips its entrance while the shell covers it (shellStillCovers), so its first
-      // frame is already the final picture and the fade needs only a short wait. A long wait
-      // here is the startup lag the visitor feels.
-      final settle = RegExp(r'var settle = (\d+);').firstMatch(bootstrap)!;
-      expect(int.parse(settle.group(1)!), lessThanOrEqualTo(300));
-      expect(bootstrap, contains('setTimeout(swap, 1500)'));
+    test('gets the engine ready and leaves the start to the page', () {
+      expect(bootstrap, contains('window.siteEngineReady({'));
+      expect(bootstrap, contains('window.siteEngineFailed()'));
+      for (final page in <String>[demo, script]) {
+        expect(page, contains('window.siteEngineReady = '));
+        expect(page, contains('window.siteEngineFailed = '));
+      }
+    });
+
+    test('new Safari gets the fast engine, with a way back', () {
+      expect(
+        bootstrap,
+        contains(
+          'config.wasmAllowList = '
+          '{ blink: true, webkit: fast.on, gecko: false, unknown: false };',
+        ),
+      );
+      // The note is written before the start, and taken away when the engine has lived for a while.
+      // It belongs to one tab: a second tab that is opened meanwhile is no crash.
+      expect(bootstrap, contains("sessionStorage.setItem(key, 'starting')"));
+      expect(bootstrap, contains("localStorage.setItem(key, 'off')"));
+      expect(bootstrap, contains("addEventListener('pagehide'"));
+      expect(
+        bootstrap.indexOf('config.wasmAllowList'),
+        lessThan(bootstrap.indexOf('_flutter.loader.load(')),
+      );
+      // Its thread needs a page that is cut off from others. Safari only knows this word for it.
+      final hosting = File('../firebase.json').readAsStringSync();
+      expect(
+        hosting,
+        contains('"Cross-Origin-Embedder-Policy", "value": "require-corp"'),
+      );
+    });
+  });
+
+  group('web/site.js', () {
+    test('starts the whole app only where there is no page', () {
+      final without = script.indexOf('if (!bars || !shell) {');
+      final load = script.indexOf('flutter_bootstrap.js');
+      expect(load, greaterThan(without));
+      expect(load, lessThan(script.indexOf('return;', without)));
+      expect('flutter_bootstrap.js'.allMatches(script), hasLength(1));
+    });
+
+    test('every tone it gives to the glass has its colours', () {
+      expect(block('.sh-hero.light .sh-dock'), contains('#06182A'));
+      expect(block('.sh-hero.deep .sh-tray'), contains('rgba(6, 24, 42, .56)'));
+      for (final tone in <String>['bright', 'light', 'deep']) {
+        expect(
+          template,
+          contains('#bars[data-foot="$tone"] .bar-pages'),
+          reason: tone,
+        );
+        expect(script, contains("'$tone'"), reason: tone);
+      }
+    });
+
+    test('the theme switch writes what the app reads', () {
+      expect(script, contains("localStorage.setItem('theme', 'dark')"));
+      expect(script, contains("localStorage.removeItem('theme')"));
+      expect(script, contains("'$darkBackground' : '$lightBackground'"));
+    });
+  });
+
+  group('web/demo.js', () {
+    final line = File('lib/platform/demo_line_web.dart').readAsStringSync();
+
+    test('hears everything the live phone says', () {
+      for (final word in <String>['demo-started', 'demo-drawn', 'demo-tone']) {
+        expect(line, contains("'$word'"), reason: word);
+        expect(demo, contains("addEventListener('$word'"), reason: word);
+      }
+      expect(line, contains("@JS('siteDemo')"));
+      expect(
+        demo,
+        contains('window.siteDemo.show(front - 1, night(), covered())'),
+      );
+      expect(demo, contains('window.siteDemo.rest()'));
+    });
+
+    test('sets the engine up and starts it only when nobody scrolls', () {
+      expect(demo, contains('return new Promise(whenQuiet)'));
+      expect(
+        bootstrap.indexOf('await window.siteQuiet()'),
+        lessThan(bootstrap.indexOf('engineInitializer.initializeEngine(')),
+      );
+      expect(
+        demo,
+        matches(
+          RegExp(
+            r'siteEngineReady = function \(runner\) \{\s*whenQuiet\(function',
+          ),
+        ),
+      );
+    });
+
+    test('never touches the canvas before the engine has drawn on it', () {
+      // getContext on a canvas that the engine had not taken yet broke the phone for the whole visit.
+      final started = demo.indexOf("addEventListener('demo-started'");
+      final asks = demo.indexOf('if (!hasDrawn()) return giveUp();');
+      expect(asks, greaterThan(started));
+      expect('hasDrawn()'.allMatches(demo), hasLength(2));
+    });
+
+    test('measures the tray in the size of the live screen', () {
+      expect(demo, contains('var WIDTH = ${StudioScreen.size.width.round()};'));
+    });
+
+    test('every service has a demo, in order, with its pictures', () {
+      expect(demos.keys, services.map((service) => service.id));
+      expect(
+        demos.values.map((demo) => demo.scene),
+        DemoScene.values.map((scene) => scene.name),
+      );
+      for (final MapEntry(:key, :value) in demos.entries) {
+        expect(projectSlugs, contains(value.colour), reason: key);
+        expect(ServicesCopy.demoNames, contains(key));
+        for (final part in <String>['', '-full']) {
+          for (final time in <String>['', '-night']) {
+            final file = 'web/shots/demo-${value.scene}$part$time.webp';
+            expect(File(file).existsSync(), isTrue, reason: file);
+          }
+        }
+      }
+    });
+  });
+
+  group('the mark and the glass', () {
+    test('every project has a bright colour for a dark drawing', () {
+      expect(brightColours.keys.toSet(), projectSlugs.toSet());
+      for (final colour in brightColours.values) {
+        expect(
+          contrast(colourOf(colour), SiteColors.ink),
+          greaterThanOrEqualTo(3),
+          reason: colour,
+        );
+      }
+    });
+
+    test('the bar and the start page draw the mark of content/mark.dart', () {
+      final start = File('tool/flutter_only/index.html').readAsStringSync();
+      expect(renderBars('/'), contains('d="$markPath"'));
+      expect(start, contains('d="$markPath"'));
+      expect(start, contains("clip-path: path('$markPath')"));
+      expect(script, contains("line.style.setProperty('--at', at)"));
+    });
+
+    test('the three pieces at the top are one glass', () {
+      // A button without this keeps the solid background of the browser under its glass.
+      expect(block('.bar-theme { right'), contains('background: none'));
+      // No piece has a pane of its own at the top.
+      expect(template, isNot(contains('#bars .bar-me {')));
     });
 
     test(
-      'the home page waits for the phone pictures, but only for a second',
+      'words on the glass can be read over black, over white and between',
       () {
-        expect(bootstrap, contains("'flutter-first-screen-ready'"));
-        // Home is the only page with the phone. The others have nothing to wait for.
-        expect(
-          bootstrap,
-          contains("var screenReady = location.pathname !== '/';"),
-        );
-        final wait = RegExp(r'var screenWait = (\d+);').firstMatch(bootstrap)!;
-        expect(int.parse(wait.group(1)!), lessThanOrEqualTo(1000));
+        Color over(Color pane, Color behind) => Color.alphaBlend(pane, behind);
+        Color pane(String rules) {
+          final parts = RegExp(r'[\d.]+')
+              .allMatches(variable(rules, 'pane'))
+              .map((match) => double.parse(match.group(0)!))
+              .toList();
+          return Color.from(
+            alpha: parts[3],
+            red: parts[0] / 255,
+            green: parts[1] / 255,
+            blue: parts[2] / 255,
+          );
+        }
+
+        for (final selector in <String>[
+          '#bars { --bar',
+          '#bars[data-on="deep"], [data-theme="dark"] #bars {',
+          '#bars[data-foot="bright"] .bar-pages, #bars[data-foot="light"] .bar-pages {',
+          '#bars[data-foot="deep"] .bar-pages, [data-theme="dark"] #bars:where(:not([data-foot="light"])) .bar-pages {',
+        ]) {
+          final rules = block(selector);
+          final words = colourOf(variable(rules, 'words'));
+          final dim = double.parse(variable(rules, 'dim'));
+          for (var grey = 0.0; grey <= 1; grey += 0.1) {
+            final light = (grey * dim).clamp(0.0, 1.0);
+            final behind = Color.from(
+              alpha: 1,
+              red: light,
+              green: light,
+              blue: light,
+            );
+            expect(
+              contrast(words, over(pane(rules), behind)),
+              greaterThanOrEqualTo(4.5),
+              reason: '$selector over ${grey.toStringAsFixed(1)}',
+            );
+          }
+        }
       },
     );
 
-    test('leaves timing marks for measuring the start', () {
-      expect(bootstrap, contains("mark('flutter-first-frame')"));
-      expect(bootstrap, contains("mark('app-ready')"));
-    });
-
-    test('the event the page waits for is the one the app sends', () {
-      final web = File('lib/platform/dom_web.dart').readAsStringSync();
-      expect(web, contains("web.Event('flutter-first-screen-ready')"));
-    });
-
-    test('the hero title is told when the visitor can see it', () {
-      final web = File('lib/platform/dom_web.dart').readAsStringSync();
-      expect(web, contains("'app-shown'"));
-      // After the class that fades the app in, or the title would open behind the loader.
+    test('each line of a first title ends at the edge and never past it', () {
+      expect(heroFit.map((line) => line.$1).join(' '), HomeCopy.headline);
+      expect(demoFit.map((line) => line.$1).join(' '), ServicesCopy.demoTitle);
+      expect(template, contains('+ var(--pad))) / $heroEms)'));
       expect(
-        bootstrap.indexOf("dispatchEvent(new Event('app-shown'))"),
-        greaterThan(bootstrap.indexOf("classList.add('app-ready')")),
+        block('.sh-lines {'),
+        contains('calc(var(--t) * $heroEms / var(--ems, $heroEms))'),
       );
-    });
-
-    test('a failed start leaves the shell as it is', () {
-      final catchBlock = bootstrap.substring(
-        bootstrap.indexOf('catch (error)'),
-      );
-      expect(catchBlock, isNot(contains('swap(')));
-    });
-
-    test('hides the shell from tools and the tab order, not from the page', () {
-      expect(bootstrap, contains("setAttribute('aria-hidden', 'true')"));
-      expect(bootstrap, contains("setAttribute('inert', '')"));
-      expect(bootstrap, contains("classList.add('shell-hidden')"));
-      expect(bootstrap, contains("classList.add('app-ready')"));
-      expect(bootstrap, isNot(contains('display')));
+      for (final (lines, ems) in <(List<FitLine>, double)>[
+        (heroFit, heroEms),
+        (demoFit, demoEms),
+        for (final demo in demos.values) (demo.name, appEms),
+      ]) {
+        for (final (text, stretch) in lines) {
+          final width = widthOf(
+            text,
+            displayStyle(
+              size: 1000 / ems,
+              stretch: stretch,
+              color: SiteColors.ink,
+            ),
+          );
+          // A short word with the widest letters may end before the edge.
+          expect(
+            width,
+            inInclusiveRange(stretch < kWidest ? 980 : 0, 995),
+            reason: text,
+          );
+        }
+      }
     });
   });
 
@@ -762,8 +974,8 @@ void main() {
 
     test('the favicon and the touch icon the template names exist', () {
       // The ?v= makes a browser fetch the icon again after a change. Raise it with each new icon.
-      expect(template, contains('href="favicon.png?v=5"'));
-      expect(template, contains('href="icons/Icon-192.png?v=5"'));
+      expect(template, contains('href="favicon.png?v=13"'));
+      expect(template, contains('href="icons/Icon-192.png?v=13"'));
       expect(File('web/favicon.png').existsSync(), isTrue);
       final (width, height) = _pngSize(File('web/favicon.png'));
       expect(width, height);

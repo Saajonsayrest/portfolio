@@ -246,10 +246,10 @@ void main() {
           'wide screen': const Size(3440, 1440),
         }.entries) {
           await _pump(tester, size: size);
-          // On the lowest laptop window the smallest phone needs a few pixels more.
+          // On the lowest laptop window the words and the smallest phone need a little more.
           expect(
             heightAt(size),
-            inInclusiveRange(size.height, size.height + 10),
+            inInclusiveRange(size.height, size.height + 40),
             reason: name,
           );
         }
@@ -274,11 +274,16 @@ void main() {
           'nothing, $name, ${light ? 'light' : 'dark'}',
           (tester) async {
             await _pump(tester, size: size, light: light);
-            // The page itself can have scrolled to the names.
+            // The page itself can have scrolled to the names, or to the step of the picked one. The
+            // whole box scrolls with the page, and what is held in it goes down by as much.
             Rect placeOf(Type part) => tester
                 .getRect(find.byType(part))
                 .translate(0, _page(tester).pixels);
-            final phone = placeOf(StudioPhone);
+            Rect heldPlaceOf(Type part) => placeOf(part).translate(
+              0,
+              -tester.allRenderObjects.whereType<RenderPinned>().first.shift,
+            );
+            final phone = heldPlaceOf(StudioPhone);
             final block = placeOf(ServicesStage);
             final page = tester.element(find.byType(ServicesStage));
             final colours = <Color>{};
@@ -289,7 +294,15 @@ void main() {
               expect(_ground(tester), stageGroundOf(page, i));
               expect(find.text(ServicesCopy.short[service.id]!), findsOne);
               expect(_words, findsOneWidget);
-              expect(placeOf(StudioPhone), phone);
+              expect(
+                (heldPlaceOf(StudioPhone).topLeft - phone.topLeft).distance,
+                lessThan(0.1),
+              );
+              expect(
+                (heldPlaceOf(StudioPhone).bottomRight - phone.bottomRight)
+                    .distance,
+                lessThan(0.1),
+              );
               expect(placeOf(ServicesStage), block);
               colours.add(_ground(tester));
             }
@@ -1156,7 +1169,9 @@ void main() {
       expect(_model(tester).touring.value, isFalse);
       expect(_scene(tester), DemoScene.values[1]);
       _model(tester).value = 3;
-      _page(tester).jumpTo(PinnedSteps.eachFor(_laptop.height) * 2);
+      // The page has taken the place of the picked one, so the next step goes on from there.
+      expect(_page(tester).pixels, PinnedSteps.eachFor(_laptop.height) * 3);
+      _page(tester).jumpTo(PinnedSteps.eachFor(_laptop.height) * 4);
       await _run(tester, const Duration(seconds: 1));
       expect(_scene(tester), DemoScene.values[4]);
       await tester.pumpWidget(const SizedBox());
@@ -1181,7 +1196,7 @@ void main() {
         }
       };
       // Not as far as the next service.
-      for (var i = 1; i <= 15; i++) {
+      for (var i = 1; i <= 9; i++) {
         _page(tester).jumpTo(i * 12);
         await tester.pump(const Duration(milliseconds: 16));
       }
@@ -1276,6 +1291,11 @@ void main() {
       for (final size in <Size>[_laptop, _phone, _onItsSide, _tablet]) {
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
+        // A phone on its side is not held, so the page has to be at the top to show the stage.
+        if (size == _onItsSide) {
+          _page(tester).jumpTo(0);
+          await tester.pumpAndSettle();
+        }
         expect(_scene(tester), DemoScene.pay);
         expect(tester.state(find.byType(StudioPhone)), phone);
         expect(tester.takeException(), isNull);

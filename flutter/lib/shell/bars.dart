@@ -2,13 +2,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../content/profile.dart';
+import '../content/routes.dart';
 import '../design/breakpoints.dart';
 import '../design/glass_tone.dart';
 import '../design/ground.dart';
 import '../design/motion.dart';
+import '../design/project_colour.dart';
 import '../design/shape.dart';
 import '../design/tokens.dart';
 import '../widgets/glass.dart';
+import 'rim_light.dart';
 
 /// Where the two floating bars stand in this window. The top bar stays inside
 /// `SiteLayout.topBarClearance` and the bottom bar inside `SiteLayout.bottomBarHeight` + 16, which
@@ -87,11 +91,15 @@ class BarGlass extends StatelessWidget {
     required this.ground,
     required this.blend,
     required this.child,
+    this.pieces = false,
     super.key,
   });
 
   final Color? ground;
   final Duration blend;
+
+  /// The glass is in pieces, see [Glass.pieces]. Each [BarPiece] has a rim light of its own.
+  final bool pieces;
   final Widget child;
 
   @override
@@ -99,7 +107,7 @@ class BarGlass extends StatelessWidget {
     final page = context.colors;
     final plain = isPlainGround(page, ground);
     final colours = plain ? Glass.onPage(page) : SiteColors.on(ground!);
-    return _BlendedGlass(
+    final glass = _BlendedGlass(
       look: _Look(
         colours,
         plain
@@ -107,9 +115,39 @@ class BarGlass extends StatelessWidget {
             : GlassTone.of(colours.bg, <Color>[colours.text]),
       ),
       duration: Motion.reduced(context) ? Duration.zero : blend,
+      pieces: pieces,
       child: child,
     );
+    return pieces ? glass : RimLight(child: glass);
   }
+}
+
+/// One piece of a bar whose glass is in [BarGlass.pieces].
+class BarPiece extends StatelessWidget {
+  const BarPiece({required this.child, this.progress, super.key});
+
+  /// See [RimLight.progress].
+  final ValueNotifier<double>? progress;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RimLight(
+    progress: progress,
+    child: GlassPiece(child: child),
+  );
+}
+
+/// The address behind "Start". Over the block of a project the form opens with that kind of app
+/// already chosen, because that is what the visitor is looking at.
+String startAddress(BuildContext context, Color? ground) {
+  if (ground != null) {
+    for (final project in projects) {
+      if (Ground.shownOf(context, projectGround(project)) == ground) {
+        return '$contactPath?type=${project.briefType}';
+      }
+    }
+  }
+  return contactPath;
 }
 
 /// The colours of a bar and its glass.
@@ -148,18 +186,27 @@ class _BlendedGlass extends ImplicitlyAnimatedWidget {
   const _BlendedGlass({
     required this.look,
     required super.duration,
+    required this.pieces,
     required this.child,
   });
 
   final _Look look;
+  final bool pieces;
   final Widget child;
 
   @override
   AnimatedWidgetBaseState<_BlendedGlass> createState() => _BlendedGlassState();
 }
 
+/// The glass changes on every frame, because that costs nothing but its own colour. The words change
+/// in two steps: each step builds and draws all of them again, and this happens while a finger moves
+/// the page.
 class _BlendedGlassState extends AnimatedWidgetBaseState<_BlendedGlass> {
   _LookTween? _look;
+  ThemeData? _around;
+  ThemeData? _theme;
+  SiteColors? _words;
+  (double, _Look?, _Look?)? _step;
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {
@@ -173,10 +220,32 @@ class _BlendedGlassState extends AnimatedWidgetBaseState<_BlendedGlass> {
   @override
   Widget build(BuildContext context) {
     final look = _look!.evaluate(animation);
+    final around = Theme.of(context);
+    final step = ((animation.value * 2).round() / 2, _look!.begin, _look!.end);
+    if (step != _step) {
+      _step = step;
+      final words = step.$1 >= 1
+          ? _look!.end!.colours
+          : _look!.transform(step.$1).colours;
+      if (!identical(words, _words)) {
+        _words = words;
+        _theme = null;
+      }
+    }
+    if (_theme == null || around != _around) {
+      _around = around;
+      _theme = around.copyWith(extensions: <ThemeExtension<dynamic>>[_words!]);
+    }
     return Theme(
-      data: Theme.of(context)
-          .copyWith(extensions: <ThemeExtension<dynamic>>[look.colours]),
-      child: Glass(tint: look.colours.bg, tone: look.tone, child: widget.child),
+      data: _theme!,
+      child: Glass(
+        tint: look.colours.bg,
+        tone: look.tone,
+        // Clear: the page behind a bar is soft and can still be seen.
+        cut: const GlassCut(soft: 4),
+        pieces: widget.pieces,
+        child: widget.child,
+      ),
     );
   }
 }

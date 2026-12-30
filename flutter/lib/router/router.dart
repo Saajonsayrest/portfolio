@@ -5,6 +5,7 @@ import '../content/profile.dart';
 import '../content/routes.dart';
 import '../design/tokens.dart';
 import '../pages/about/about_page.dart';
+import '../pages/apps/app_page.dart';
 import '../pages/case_study/case_study_page.dart';
 import '../pages/contact/contact_page.dart';
 import '../pages/cv/cv_page.dart';
@@ -71,6 +72,24 @@ GoRouter buildRouter({String initialLocation = '/'}) {
         builder: (context, state, child) =>
             SiteShell(location: state.uri.path, child: child),
         routes: <RouteBase>[
+          // The screen of one app, with the ways to its stores.
+          GoRoute(
+            path: '/apps/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id'];
+              final app = playListings.where((a) => a.id == id).firstOrNull;
+              return CoveredPage(
+                state: state,
+                child: Title(
+                  title: app == null
+                      ? notFoundTitle
+                      : '${app.name} | Sajon Shrestha',
+                  color: SiteColors.dark.bg,
+                  child: app == null ? const NotFoundPage() : AppPage(app: app),
+                ),
+              );
+            },
+          ),
           for (final meta in siteRoutes)
             GoRoute(
               path: meta.routerPath,

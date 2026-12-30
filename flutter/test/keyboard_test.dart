@@ -248,7 +248,7 @@ void main() {
     }
 
     testWidgets(
-      'home: the two hero buttons come first, then the arrows of the phone',
+      'home: the two hero buttons come first, then the apps and the arrows',
       (tester) async {
         await pumpFullPage(tester, width: 1280);
         final stops = await _walk(tester);
@@ -256,9 +256,11 @@ void main() {
 
         final second = labels.indexOf(HomeCopy.secondaryCta);
         expect(second, isPositive);
-        expect(labels.sublist(second - 1, second + 3), <String>[
+        final last = second + heroApps.length + 3;
+        expect(labels.sublist(second - 1, last), <String>[
           HomeCopy.primaryCta,
           HomeCopy.secondaryCta,
+          for (final app in heroApps) app.show,
           HomeCopy.reelPrevious,
           HomeCopy.reelNext,
         ]);

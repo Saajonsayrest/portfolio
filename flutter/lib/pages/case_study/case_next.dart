@@ -116,8 +116,8 @@ class CaseNeighbours extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          _Next(project: projects[(index + 1) % count]),
-          _Previous(project: projects[(index - 1 + count) % count]),
+          _Next(project: projects[(index + 1) % count].boards),
+          _Previous(project: projects[(index - 1 + count) % count].boards),
         ],
       ),
     );

@@ -130,8 +130,6 @@ void main() {
         Xray.topBar,
         Xray.footer,
         Xray.hero,
-        Xray.proof,
-        Xray.homeWork,
         Xray.homeServices,
         Xray.homeAbout,
         Xray.cta,

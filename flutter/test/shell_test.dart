@@ -82,6 +82,18 @@ void _checkBars(WidgetTester tester, Size window) {
   expect(top.width, lessThanOrEqualTo(layout.contentWidth + 0.01));
   expect(top.center.dx, closeTo(window.width / 2, 0.6));
 
+  // Its pieces stand beside each other inside it and never touch.
+  final pieces = <Rect>[
+    for (final element in find.byType(GlassPiece).evaluate())
+      tester.getRect(find.byElementPredicate((other) => other == element)),
+  ]..sort((a, b) => a.left.compareTo(b.left));
+  expect(pieces.length, layout.pagesOnTop ? 3 : anyOf(2, 3));
+  expect(pieces.first.left, closeTo(top.left, 0.01));
+  expect(pieces.last.right, closeTo(top.right, 0.01));
+  for (var i = 1; i < pieces.length; i++) {
+    expect(pieces[i].left - pieces[i - 1].right, greaterThanOrEqualTo(7.9));
+  }
+
   final onTop = _inBar(_topBar, 'Work').evaluate().length;
   final below = _inBar(_bottomBar, 'Work').evaluate().length;
   expect(onTop + below, 1, reason: 'the pages stand in one bar, never in two');
@@ -515,7 +527,10 @@ void main() {
       tester,
     ) async {
       final router = await pumpStage(tester, size: _phone);
-      final name = find.descendant(of: _topBar, matching: find.text('Sajon'));
+      final name = find.descendant(
+        of: _topBar,
+        matching: find.text(ShellCopy.name),
+      );
       expect(name, findsOneWidget);
       router.go('/about/');
       await tester.pumpAndSettle();
@@ -616,6 +631,29 @@ void main() {
       await tester.pump();
       expect(markerAt(tester), closeTo(tabAt(tester, 'CV'), 0.5));
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('at the top it goes to the page under the mouse, and back', (
+      tester,
+    ) async {
+      await pumpStage(
+        tester,
+        size: const Size(1440, 900),
+        location: '/services/',
+      );
+      double link(String label) => tester.getCenter(_inBar(_topBar, label)).dx;
+      expect(markerAt(tester), closeTo(link('Services'), 0.5));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      for (final label in <String>['CV', 'Work', 'About']) {
+        await mouse.moveTo(tester.getCenter(_inBar(_topBar, label)));
+        await tester.pumpAndSettle();
+        expect(markerAt(tester), closeTo(link(label), 0.5), reason: label);
+      }
+      await mouse.moveTo(const Offset(700, 600));
+      await tester.pumpAndSettle();
+      expect(markerAt(tester), closeTo(link('Services'), 0.5));
+      await mouse.removePointer();
     });
 
     testWidgets('fades away on a page that is not in the bar', (tester) async {
@@ -722,10 +760,7 @@ void main() {
           await pumpSite(tester, size: size, location: '/about/', light: true);
           await scrollToBottom(tester);
           final last = find
-              .descendant(
-                of: find.byType(Footer),
-                matching: find.text(FooterCopy.trademark),
-              )
+              .descendant(of: find.byType(Footer), matching: find.byType(Text))
               .last;
           expect(
             tester.getRect(last).bottom,

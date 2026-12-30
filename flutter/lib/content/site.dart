@@ -34,8 +34,8 @@ class SiteInfo {
 const SiteInfo site = SiteInfo(
   name: 'Sajon Shrestha',
   title: 'Sajon Shrestha, Flutter and mobile engineer, Kathmandu',
-  tagline: 'Mobile engineer, Flutter on top and native Kotlin underneath.',
-  description: 'Sajon Shrestha is a Flutter and mobile engineer in Kathmandu, Nepal. Seven products across thirteen Google Play listings, one past 100,000 installs. Media playback, subscriptions, release engineering.',
+  tagline: 'Mobile engineer. Flutter first, React Native and native Kotlin when a project needs them.',
+  description: 'Sajon Shrestha is a Flutter and mobile engineer in Kathmandu, Nepal. Ten products across seventeen Google Play listings, one past 100,000 installs. Media playback, subscriptions, release engineering.',
   url: 'https://sajon.com.np',
   email: 'sajonshrestha5@gmail.com',
   whatsappNumber: '+977 9867232534',

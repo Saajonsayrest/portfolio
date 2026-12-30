@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../content/copy.dart';
 import '../content/routes.dart';
@@ -76,6 +77,7 @@ class BottomBar extends StatelessWidget {
               maxScaleFactor: math.max(1, width / (flat ? 420 : 290)),
               child: _Places(
                 location: location,
+                start: startAddress(context, ground),
                 height: places.bottomHeight,
                 flat: flat,
                 onFollow: onFollow,
@@ -92,12 +94,16 @@ class BottomBar extends StatelessWidget {
 class _Places extends StatelessWidget {
   const _Places({
     required this.location,
+    required this.start,
     required this.height,
     required this.flat,
     required this.onFollow,
   });
 
   final String location;
+
+  /// The address of the main button.
+  final String start;
 
   /// The height of the bar.
   final double height;
@@ -123,6 +129,12 @@ class _Places extends StatelessWidget {
               selected: active < 0 ? null : active,
               color: quietFill(context.colors),
               markerHeight: inner,
+              // A finger that slides over the pages takes the marker with it.
+              onPick: (index) {
+                final path = mainNav[index].path;
+                onFollow?.call(path);
+                GoRouter.of(context).go(path);
+              },
               children: <Widget>[
                 for (final item in mainNav)
                   Expanded(
@@ -146,9 +158,10 @@ class _Places extends StatelessWidget {
         PrimaryButton(
           label: ShellCopy.startShort,
           semanticLabel: ShellCopy.start,
-          href: contactPath,
+          href: start,
           onFollow: () => onFollow?.call(contactPath),
           small: true,
+          rises: false,
         ),
         // The button stands as far from the end of the pill as from its top and bottom.
         SizedBox(width: (height - 44) / 2),

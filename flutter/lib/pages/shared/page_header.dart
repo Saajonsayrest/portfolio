@@ -1,19 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../design/breakpoints.dart';
+import '../../design/ground.dart';
+import '../../design/shape.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
+import '../../showcase/xray.dart';
 import '../../showcase/xray_labels.dart';
 import '../../widgets/balanced_text.dart';
 import '../../widgets/fitted_title.dart';
 import '../../widgets/reveal.dart';
-import '../../widgets/section.dart';
 
 /// The top of every page except Home and the case studies: the page title in the large type of
-/// the hero, a lede, and then [below], the first block of the page, in the same section.
+/// the hero, a lede, and then [below], all on the blue block every page starts with.
 ///
 /// On a wide window the title takes the left half and the words stand beside it. Narrower, the
-/// title gets the whole line and the words stand under it. The section starts at the top edge of
+/// title gets the whole line and the words stand under it. The block starts at the top edge of
 /// the window and leaves room for the top bar itself.
 class PageHeader extends StatelessWidget {
   const PageHeader({
@@ -64,11 +68,20 @@ class PageHeader extends StatelessWidget {
         ledeWidget ??
         (lede == null ? null : BalancedText(lede!, style: type.lede));
 
-    return Section(
-      padTop: false,
-      xray: xray,
+    final inset = blockInset(layout);
+    final side = math.max(
+      12.0,
+      (layout.width - layout.contentWidth) / 2 - inset,
+    );
+    final block = GroundBlock(
+      color: context.colors.heroGround,
       child: Padding(
-        padding: EdgeInsets.only(top: layout.topBarClearance + air),
+        padding: EdgeInsets.fromLTRB(
+          side,
+          layout.topBarClearance - inset + air * 0.7,
+          side,
+          layout.isShort || layout.isCompact ? 20 : 36,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -82,6 +95,7 @@ class PageHeader extends StatelessWidget {
         ),
       ),
     );
+    return xray == null ? block : XrayLabel(entry: xray!, child: block);
   }
 
   static double _titleSize(SiteLayout layout) {
@@ -107,7 +121,7 @@ class _Beside extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: <Widget>[
         Expanded(
           child: Column(
@@ -125,7 +139,10 @@ class _Beside extends StatelessWidget {
             heightFactor: 1,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 600),
-              child: words ?? const SizedBox.shrink(),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: words ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),

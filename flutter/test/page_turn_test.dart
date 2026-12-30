@@ -84,12 +84,12 @@ void main() {
         if (box.localToGlobal(Offset.zero).dy > size.height - 80) {
           continue;
         }
-        final fade = tester.widget<Opacity>(
+        final place = tester.widget<Transform>(
           find
-              .descendant(of: _of(element), matching: find.byType(Opacity))
+              .descendant(of: _of(element), matching: find.byType(Transform))
               .first,
         );
-        expect(fade.opacity, 1);
+        expect(place.transform.getTranslation().y, 0);
       }
       await _run(tester, 1000);
     });

@@ -7,6 +7,7 @@ import 'package:sajon_portfolio/content/profile.dart';
 import 'package:sajon_portfolio/content/routes.dart';
 import 'package:sajon_portfolio/content/site.dart';
 import 'package:sajon_portfolio/content/static_pages.dart';
+import 'package:sajon_portfolio/content/static_parts.dart';
 import 'package:sajon_portfolio/design/tokens.dart';
 import 'package:sajon_portfolio/router/page_ground.dart';
 
@@ -132,7 +133,7 @@ void main() {
         );
         expect(
           _metaContent(html, 'property', 'og:title'),
-          escapeHtml(route.title),
+          escapeHtml(route.shareTitle),
         );
         expect(
           _metaContent(html, 'property', 'og:image'),
@@ -232,27 +233,81 @@ void main() {
         expect('<h1'.allMatches(html).length, 1, reason: 'one h1');
         expect(html, contains('<main class="sh-main">'));
         expect(html, contains('<footer class="sh-foot">'));
-        // The shell is text and links. The only script is the JSON-LD in the head.
+        // The page is words, links and pictures. No script stands between them. Two pages have one
+        // of their own.
+        final own = <String, String>{
+          '/contact/': 'brief.js',
+          '/services/': 'demo.js',
+        }[route.path];
         final scripts = RegExp(r'<script[^>]*>')
             .allMatches(html)
             .map((m) => m.group(0));
         for (final tag in scripts) {
           expect(
-            tag == '<script type="application/ld+json">' ||
-                tag == '<script>' ||
-                tag == '<script src="flutter_bootstrap.js" async>',
-            isTrue,
-            reason: '$tag on ${route.path}',
+            tag,
+            anyOf(
+              '<script type="application/ld+json">',
+              '<script type="speculationrules">',
+              '<script>',
+              '<script src="site.js" defer>',
+              '<script src="$own" defer>',
+            ),
+            reason: route.path,
           );
+        }
+        if (own != null) {
+          expect(html, contains('<script src="$own" defer>'));
         }
         final shell = html.substring(
           html.indexOf('<div id="shell">'),
-          html.indexOf('<div id="app">'),
+          html.indexOf('<script src="site.js"'),
         );
         expect(shell, isNot(contains('<script')));
-        expect(shell, isNot(contains('<img')));
+        expect('<header id="bars"'.allMatches(html).length, 1);
+        expect(
+          html.indexOf('<header id="bars"'),
+          lessThan(html.indexOf('<div id="shell">')),
+          reason: 'the bars have to stay when the page is hidden',
+        );
       });
     }
+
+    test(
+      'every picture exists, has its size and says what it is or nothing',
+      () {
+        for (final entry in _files.entries.where(
+          (e) => e.key.endsWith('.html'),
+        )) {
+          for (final match in RegExp(r'<img [^>]*>').allMatches(entry.value)) {
+            final tag = match.group(0)!;
+            expect(tag, contains(' alt="'), reason: entry.key);
+            // Without a size the page jumps when the picture arrives.
+            expect(tag, matches(r' width="\d+" height="\d+"'), reason: tag);
+            for (final address in RegExp(r'/[\w/.-]+\.webp').allMatches(tag)) {
+              final path = address.group(0)!;
+              final file = path.startsWith('/assets/')
+                  ? File(path.substring('/assets/'.length))
+                  : File('web$path');
+              expect(file.existsSync(), isTrue, reason: path);
+            }
+          }
+        }
+      },
+    );
+
+    test('the page has pictures of the apps', () {
+      final home = _files['index.html']!;
+      for (final app in heroApps) {
+        expect(home, contains(shotUrl(app.screen, 720)), reason: app.name);
+      }
+      for (final project in projects) {
+        expect(
+          _files['work/${project.slug}/index.html'],
+          contains('/shots/'),
+          reason: project.slug,
+        );
+      }
+    });
 
     test('every link on the site goes to a page that exists', () {
       final known = <String>{
@@ -316,7 +371,15 @@ void main() {
 
     test('every tag of the page is closed, in the right order', () {
       // Tags that never have an end.
-      const single = <String>{'meta', 'link', 'br', 'img', 'base'};
+      const single = <String>{
+        'meta',
+        'link',
+        'br',
+        'img',
+        'base',
+        'input',
+        'source',
+      };
       for (final entry in _files.entries.where(
         (e) => e.key.endsWith('.html'),
       )) {
@@ -333,9 +396,13 @@ void main() {
             continue;
           }
           if (match.group(1)!.isEmpty) {
-            // A paragraph holds words and links, never a block.
+            // A paragraph holds words, links and icons, never a block.
             if (open.isNotEmpty && open.last == 'p') {
-              expect(tag, anyOf('a', 'span', 'strong'), reason: entry.key);
+              expect(
+                tag,
+                anyOf('a', 'span', 'strong', 'label', 'button'),
+                reason: entry.key,
+              );
             }
             open.add(tag);
           } else {
@@ -361,18 +428,21 @@ void main() {
     });
 
     test('a spoken name of a link starts with the words that can be seen', () {
-      final named = RegExp(r'<a [^>]*aria-label="([^"]*)"[^>]*>([^<]*)</a>')
-          .allMatches(_files['index.html']!)
-          .toList();
-      expect(named.length, featuredProjects.length);
+      final named = RegExp(
+        r'<a (?=[^>]*href="([^"]*)")(?=[^>]*aria-label="([^"]*)")[^>]*>([^<]*)</a>',
+      ).allMatches(_files['index.html']!).toList();
+      // "See how I built it" of each project, and of each app on the phone.
+      expect(named.length, featuredProjects.length + heroApps.length);
+      final places = <String, String>{};
       for (final match in named) {
-        expect(match.group(1), startsWith(match.group(2)!));
+        final name = match.group(2)!;
+        expect(name, startsWith(match.group(3)!));
+        expect(
+          places.putIfAbsent(name, () => match.group(1)!),
+          match.group(1),
+          reason: 'two links have the same spoken name: $name',
+        );
       }
-      expect(
-        named.map((match) => match.group(1)).toSet().length,
-        named.length,
-        reason: 'two links have the same spoken name',
-      );
     });
 
     test('the page a visitor is on is marked in the header', () {
@@ -417,7 +487,7 @@ void main() {
         ('work/index.html', projects.length),
       ]) {
         final blocks = RegExp(
-          r'<article class="sh-app sh-block sh-(deep|bright)" style="--ground:(#[0-9A-F]{6});',
+          r'<article class="sh-app sh-block sh-(deep|bright)" style="--ground:(#[0-9A-F]{6});[^"]*"',
         ).allMatches(_files[file]!).toList();
         expect(blocks.length, count, reason: file);
         for (final block in blocks) {
@@ -434,7 +504,7 @@ void main() {
         );
         expect(html, contains('sh-first'), reason: project.slug);
       }
-      // The app fades in over the loader, so both start every page on the same colour.
+      // The app fades in over the page, so both start every page on the same colour.
       for (final meta in siteRoutes) {
         final top = topBlock(meta.path)?.light;
         final app = pageGround(SiteColors.light, meta.path);
@@ -446,9 +516,10 @@ void main() {
           reason: meta.path,
         );
       }
-      // All the other pages but Work start on the blue of the hero, like the app.
+      // All the other pages start on the blue of the hero, like the app.
       for (final file in <String>[
         'index.html',
+        'work/index.html',
         'about/index.html',
         'services/index.html',
         'cv/index.html',
@@ -463,8 +534,7 @@ void main() {
           reason: file,
         );
       }
-      // The loader and the first block agree on every page. A page that starts on paper has no block
-      // at its top and a loader of plain paper.
+      // Only a page with a block at its top names a colour for it. The others start on plain paper.
       for (final MapEntry(key: file, value: html) in _files.entries) {
         expect(
           html.contains('sh-open sh-block sh-first'),
@@ -472,7 +542,6 @@ void main() {
           reason: file,
         );
       }
-      expect(_files['work/index.html'], isNot(contains('{--top:')));
     });
 
     test('hidden blocks stay hidden while their copy is empty', () {
@@ -495,7 +564,6 @@ void main() {
         HomeCopy.lede,
         HomeCopy.primaryCta,
         HomeCopy.secondaryCta,
-        HomeCopy.proofTitle,
         HomeCopy.workTitle,
         HomeCopy.servicesTitle,
         HomeCopy.aboutTitle,
@@ -506,25 +574,35 @@ void main() {
       }
     });
 
-    test('Home: every listing, every service, every featured project', () {
-      final html = _files['index.html']!;
-      final text = _text(html);
-      for (final listing in playListings) {
-        expect(text, contains(listing.name));
-        expect(text, contains(listing.note));
-      }
-      for (final service in services) {
-        final copy = HomeCopy.services[service.id]!;
-        expect(text, contains(copy.title));
-        expect(text, contains(copy.body));
-      }
-      for (final project in featuredProjects) {
-        final card = HomeCopy.cards[project.slug]!;
-        expect(html, contains('href="${project.path}">${card.name}</a>'));
-        expect(text, contains(card.line));
-        expect(text, contains(card.fact));
-      }
-    });
+    test(
+      'Home: every featured project with its store pages, every service',
+      () {
+        final html = _files['index.html']!;
+        final text = _text(html);
+        for (final project in featuredProjects) {
+          final listings = listingsOf(project);
+          for (final listing in listings) {
+            expect(html, contains('href="${escapeHtml(listing.url)}"'));
+          }
+          if (listings.length > 1) {
+            for (final listing in listings) {
+              expect(text, contains('${listing.name} ${listing.installs}'));
+            }
+          }
+        }
+        for (final service in services) {
+          final copy = HomeCopy.services[service.id]!;
+          expect(text, contains(copy.title));
+          expect(text, contains(copy.body));
+        }
+        for (final project in featuredProjects) {
+          final card = HomeCopy.cards[project.slug]!;
+          expect(html, contains('href="${project.path}">${card.name}</a>'));
+          expect(text, contains(card.line));
+          expect(text, contains(card.fact));
+        }
+      },
+    );
 
     test('a case study keeps every bullet, the stack and the facts', () {
       for (final project in projects) {
@@ -637,12 +715,76 @@ void main() {
       }
     });
 
-    test('Contact: the ways to reach me, with no form', () {
+    test('Contact: the brief, and the ways to reach me', () {
       final html = _files['contact/index.html']!;
+      final text = _text(html);
       expect(html, contains('href="mailto:${site.email}"'));
       expect(html, contains('href="${site.whatsappUrl}"'));
-      expect(html, isNot(contains('<form')));
-      expect(_text(html), contains(ContactCopy.lede));
+      expect(text, contains(ContactCopy.lede));
+      expect('<form'.allMatches(html), hasLength(1));
+      // The site has no server, so the form can go nowhere by itself. web/brief.js opens the mail
+      // app or WhatsApp with the words.
+      final form = RegExp('<form [^>]*>').firstMatch(html)!.group(0)!;
+      expect(form, isNot(contains('action=')));
+      // Every answer of the app is there, once.
+      for (final (value, label) in ContactCopy.types) {
+        expect(html, contains('name="types" value="$value"'));
+        expect(text, contains(label));
+      }
+      for (final word in <String>[
+        ...ContactCopy.platforms,
+        ...ContactCopy.timelines,
+        ...ContactCopy.budgets,
+      ]) {
+        expect(html, contains('value="${escapeHtml(word)}"'), reason: word);
+      }
+      // Every question has words for a screen reader.
+      expect(
+        '<fieldset'.allMatches(html).length,
+        '<legend>'.allMatches(html).length,
+      );
+    });
+
+    test('Services: the phone, its demos and the words for them', () {
+      final html = _files['services/index.html']!;
+      final text = _text(html);
+      expect(text, contains(ServicesCopy.demoTitle));
+      expect(text, contains(ServicesCopy.demoLede));
+      // The live phone starts out of reach, so the Tab key never lands on an empty screen.
+      expect(html, contains('<div class="sh-live" inert></div>'));
+      for (final service in services) {
+        expect(html, contains('<li id="${service.id}"'), reason: service.id);
+        expect(
+          html,
+          contains('href="$contactPath?type=${service.briefType}"'),
+          reason: service.id,
+        );
+      }
+    });
+
+    test('every page says what it is made with, and how it is sent', () {
+      for (final route in siteRoutes) {
+        final html = _files[routeFile(route)]!;
+        final text = _text(html);
+        expect(text, contains(FooterCopy.builtNote), reason: route.path);
+        expect(text, contains(FooterCopy.liveNote), reason: route.path);
+        // The words about the live phone lead to it, on every page but its own.
+        expect(
+          html.contains('<a href="/services/">${FooterCopy.liveNote}</a>'),
+          route.path != '/services/',
+          reason: route.path,
+        );
+        expect(
+          html,
+          matches(
+            RegExp(
+              'Made with <svg [^>]*role="img" aria-label="love">.*</svg> '
+              'and Flutter',
+            ),
+          ),
+          reason: route.path,
+        );
+      }
     });
   });
 

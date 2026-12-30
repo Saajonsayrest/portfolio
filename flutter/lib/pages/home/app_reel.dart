@@ -4,20 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../content/copy.dart';
-import '../../content/profile.dart';
 import '../../design/motion.dart';
 import '../../design/shape.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
-import '../../platform/dom.dart';
-import '../../showcase/studio_glyph.dart';
+import '../../widgets/app_chip.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/glass_drop.dart';
 import '../../widgets/icons.dart';
+import '../../widgets/opening.dart';
 import '../../widgets/pressable.dart';
-import '../../widgets/project_icon.dart';
 import '../../widgets/screen_shot.dart';
 import '../../widgets/site_link.dart';
-import '../../widgets/text_link.dart';
 import 'call_screen.dart';
 import 'reel_motion.dart';
 
@@ -27,7 +26,7 @@ final int kReelScreens = heroApps.length + 1;
 /// The app on screen [index], or null for the call.
 HeroApp? reelApp(int index) => index == 0 ? null : heroApps[index - 1];
 
-/// One large phone. The screens inside it change with the scroll of the page and by themselves: a
+/// One large phone. The screens inside it change with the scroll of the page and with the arrows: a
 /// call from Sajon first, then real apps. A click on an app opens its project.
 ///
 /// The phone never moves. A new screen comes up from below and covers the old one, like the next
@@ -50,23 +49,11 @@ class AppReel extends StatefulWidget {
 }
 
 class _AppReelState extends State<AppReel> {
-  bool _announced = false;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    widget.motion.awake = TickerMode.valuesOf(context).enabled;
-    final portrait = precacheImage(
-      const AssetImage(CallScreen.portrait),
-      context,
-    );
-    if (!_announced) {
-      _announced = true;
-      // The page waits for the picture of the first screen before it fades the app in, so the phone
-      // is never empty for a moment. It completes when the picture failed, too.
-      portrait.whenComplete(announceFirstScreenReady);
-    }
     // Ready before they are shown, so no screen arrives empty.
+    precacheImage(const AssetImage(CallScreen.portrait), context);
     for (final app in heroApps) {
       precacheImage(AssetImage(app.screen), context);
     }
@@ -89,6 +76,9 @@ class _AppReelState extends State<AppReel> {
             children: <Widget>[
               for (var i = 0; i < kReelScreens; i++)
                 ReelScreen(index: i, motion: motion),
+              IgnorePointer(
+                child: CustomPaint(painter: _DuskPainter(motion.place)),
+              ),
             ],
           ),
         ),
@@ -117,16 +107,16 @@ class ReelKeys extends StatelessWidget {
   );
 }
 
-/// Paints the one or two screens that can be seen. They are laid out once.
+/// Paints the one or two screens that can be seen. They are laid out once. The last child is the dusk
+/// that falls on the old screen while the new one covers it.
 class _ReelFlow extends FlowDelegate {
   _ReelFlow(this.motion)
     : super(repaint: Listenable.merge(<Listenable>[motion.place, motion.fade]));
 
   final ReelMotion motion;
 
-  /// How far the old screen goes while the new one covers it, and how dark it gets.
+  /// How far the old screen goes while the new one covers it.
   static const double _follow = 0.28;
-  static const double _dim = 0.5;
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
@@ -134,30 +124,57 @@ class _ReelFlow extends FlowDelegate {
 
   @override
   void paintChildren(FlowPaintingContext context) {
-    final count = context.childCount;
+    final count = context.childCount - 1;
     final height = context.size.height;
     final place = motion.place.value;
     final under = place.floor();
     final gone = place - under;
+    // Less than 1 only for a visitor who asked for less motion. A see-through screen costs a layer
+    // of its own, so the others never have one.
+    final opacity = motion.fade.value;
     if (gone < 0.9995) {
       context.paintChild(
         under % count,
         transform: Matrix4.translationValues(0, -gone * _follow * height, 0),
-        // The screen of a phone is dark behind its picture, so a faded one is a darker one.
-        opacity: motion.fade.value * (1 - gone * _dim),
+        opacity: opacity,
       );
     }
     if (gone > 0.0005) {
-      context.paintChild(
-        (under + 1) % count,
-        transform: Matrix4.translationValues(0, (1 - gone) * height, 0),
-        opacity: motion.fade.value,
-      );
+      context
+        ..paintChild(count)
+        ..paintChild(
+          (under + 1) % count,
+          transform: Matrix4.translationValues(0, (1 - gone) * height, 0),
+          opacity: opacity,
+        );
     }
   }
 
   @override
   bool shouldRepaint(_ReelFlow oldDelegate) => oldDelegate.motion != motion;
+}
+
+/// A dark film over the old screen, darker the more of it is covered.
+class _DuskPainter extends CustomPainter {
+  _DuskPainter(this.place) : super(repaint: place);
+
+  final Animation<double> place;
+
+  static const double _dark = 0.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gone = place.value - place.value.floorToDouble();
+    if (gone > 0) {
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()..color = Color.fromRGBO(0, 0, 0, gone * _dark),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DuskPainter oldDelegate) => oldDelegate.place != place;
 }
 
 /// One screen of the phone: the live call, or a real screen of an app that opens its project.
@@ -195,7 +212,7 @@ class ReelScreen extends StatelessWidget {
               : ExcludeFocus(
                   child: ExcludeSemantics(
                     child: SiteLink(
-                      href: projectBySlug(app.slug)!.path,
+                      href: app.href,
                       builder: (context, states) =>
                           SizedBox.expand(child: ScreenPicture(app.screen)),
                     ),
@@ -247,64 +264,55 @@ class ReelStage extends StatelessWidget {
   );
 }
 
-/// A round arrow button, clear like glass. It gets lighter under the pointer and sinks a little
-/// under a finger.
+/// A round button of liquid glass: the drop of the site, clear, on whatever colour the block has.
+/// It swells under the pointer, its arrow leans the way it goes, and it sinks under a finger.
 class ReelArrow extends StatelessWidget {
   const ReelArrow({required this.motion, this.up = false, super.key});
 
   final ReelMotion motion;
   final bool up;
 
-  static const double size = 48;
+  static const double size = 52;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    Color white(double share) => Colors.white.withValues(alpha: share);
+    final still = Motion.reduced(context);
     return ReelKeys(
       motion: motion,
-      child: _InUse(
-        motion: motion,
-        child: Pressable(
-          onPressed: () => motion.step(up ? -1 : 1),
-          semanticLabel: up ? HomeCopy.reelPrevious : HomeCopy.reelNext,
-          focusRadius: size / 2,
-          builder: (context, states) => AnimatedScale(
-            scale: states.pressed && !Motion.reduced(context) ? 0.92 : 1,
-            duration: Motion.fast,
+      child: Pressable(
+        onPressed: () => motion.step(up ? -1 : 1),
+        semanticLabel: up ? HomeCopy.reelPrevious : HomeCopy.reelNext,
+        focusRadius: size / 2,
+        builder: (context, states) => AnimatedScale(
+          scale: still
+              ? 1
+              : (states.pressed ? 0.9 : (states.active ? 1.12 : 1)),
+          duration: Motion.base,
+          curve: Curves.easeOutBack,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: states.active || states.pressed ? 1 : 0),
+            duration: still ? Duration.zero : Motion.base,
             curve: Motion.standard,
-            child: CustomPaint(
-              painter: ShadowAround(
-                radius: Corners.full,
-                layers: Shadows.soft(c.bg),
-              ),
-              child: AnimatedContainer(
-                duration: Motion.fast,
-                curve: Motion.standard,
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  // Not so clear that an app behind it could hide the arrow.
-                  color: c.isDark
-                      ? Color.alphaBlend(
-                          white(states.active ? 0.3 : 0.16),
-                          c.bg.withValues(alpha: 0.72),
-                        )
-                      : white(states.active ? 1 : 0.82),
-                  border: Border.all(color: white(c.isDark ? 0.24 : 0.9)),
-                ),
+            builder: (context, lit, arrow) => CustomPaint(
+              painter: _Bead(night: c.isDark, lit: lit),
+              child: SizedBox.square(
+                dimension: size,
                 child: Center(
-                  child: RotatedBox(
-                    quarterTurns: up ? 3 : 1,
-                    child: SiteIcon(
-                      SiteIconKind.arrowRight,
-                      size: 22,
-                      strokeWidth: 2.25,
-                      color: c.text,
-                    ),
+                  child: Transform.translate(
+                    offset: Offset(0, still ? 0 : (up ? -3 : 3) * lit),
+                    child: arrow,
                   ),
                 ),
+              ),
+            ),
+            child: RotatedBox(
+              quarterTurns: up ? 3 : 1,
+              child: SiteIcon(
+                SiteIconKind.arrowRight,
+                size: 22,
+                strokeWidth: 2.25,
+                color: c.text,
               ),
             ),
           ),
@@ -314,270 +322,284 @@ class ReelArrow extends StatelessWidget {
   }
 }
 
-/// What is on the phone right now, on a pane of glass: the icon, the name, the fact and the way to
-/// the project, with a dot for each screen and the button that stops them.
+/// The glass of a [ReelArrow].
+class _Bead extends CustomPainter {
+  const _Bead({required this.night, required this.lit});
+
+  final bool night;
+  final double lit;
+
+  @override
+  void paint(Canvas canvas, Size size) => GlassDrop(
+    night: night,
+    body: Colors.white.withValues(alpha: night ? 0.16 : 0.36),
+  ).paint(canvas, Offset.zero & size, lift: 0.7 + 0.3 * lit);
+
+  @override
+  bool shouldRepaint(_Bead old) => old.night != night || old.lit != lit;
+}
+
+/// The card of glass by the phone: the icons of the real apps to tap, with a frame around the one
+/// that is on the phone. Over them stands which app it is.
 ///
 /// It always has the same size, so nothing around it moves when the screen changes.
 class ReelCaption extends StatelessWidget {
-  const ReelCaption({required this.motion, super.key});
+  const ReelCaption({required this.motion, this.named = true, super.key});
 
   final ReelMotion motion;
 
-  static const double _icon = 52;
+  /// Whether the name, the fact and the way to the project stand on the card. Not on a laptop, where
+  /// the big words beside the phone say all that.
+  final bool named;
+
+  /// From the edge of the card to the words and to the first and the last icon.
+  static const double _edge = 16;
+
+  /// The width at which the icons fill the card from edge to edge.
+  static final double width =
+      _edge * 2 + heroApps.length * _Apps.cell - (_Apps.cell - _Apps.icon);
 
   @override
-  Widget build(BuildContext context) {
-    final type = context.type;
-    return ReelKeys(
-      motion: motion,
-      child: _InUse(
-        motion: motion,
-        child: Glass(
-          radius: Corners.tile,
-          // It lies on the block, so it is a lighter pane of the same colour.
-          tint: context.colors.bg,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 14, 6),
-            child: ValueListenableBuilder<int>(
-              valueListenable: motion.front,
-              builder: (context, front, _) => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: _OneOf(
-                          front: front,
-                          children: <Widget>[
-                            for (var i = 0; i < kReelScreens; i++)
-                              _about(context, reelApp(i)),
-                          ],
-                        ),
+  Widget build(BuildContext context) => ReelKeys(
+    motion: motion,
+    child: Glass.still(
+      // It lies on the block, so it is a lighter pane of the same colour.
+      tint: context.colors.bg,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 13, bottom: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _edge),
+              child: ValueListenableBuilder<int>(
+                valueListenable: motion.front,
+                builder: (context, front, _) => named
+                    ? OneOf(
+                        front: front,
+                        children: <Widget>[
+                          for (var i = 0; i < kReelScreens; i++)
+                            _about(context, reelApp(i)),
+                        ],
+                      )
+                    : _told(
+                        reelApp(front),
+                        Text(HomeCopy.reelTitle, style: context.type.button),
                       ),
-                      if (motion.canPlay) ...<Widget>[
-                        const SizedBox(width: 6),
-                        ReelPlayButton(motion: motion),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: <Widget>[
-                      CustomPaint(
-                        size: Size(_DotsPainter.widthFor(kReelScreens), 8),
-                        painter: _DotsPainter(
-                          place: motion.place,
-                          count: kReelScreens,
-                          color: context.colors.text,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _OneOf(
-                          front: front - 1,
-                          alignment: Alignment.centerRight,
-                          children: <Widget>[
-                            for (final app in heroApps)
-                              TextLink(
-                                label: app.link,
-                                href: projectBySlug(app.slug)!.path,
-                                arrow: true,
-                                style: type.button,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
               ),
             ),
-          ),
+            SizedBox(height: named ? 8 : 4),
+            _Apps(motion: motion, edge: _edge),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  /// What a screen reader hears when another app is on the phone.
+  Widget _told(HeroApp? app, Widget child) => Semantics(
+    // Only for the arrows and the icons, and not for a scroll.
+    liveRegion: motion.byHand,
+    container: true,
+    label: app?.label ?? '${HomeCopy.reelTitle}. ${HomeCopy.reelHint}',
+    excludeSemantics: true,
+    child: child,
+  );
 
   Widget _about(BuildContext context, HeroApp? app) {
     final type = context.type;
     final c = context.colors;
     return Row(
       children: <Widget>[
-        if (app == null)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: quietFill(c),
-              borderRadius: BorderRadius.circular(_icon * 0.24),
-            ),
-            child: SizedBox.square(
-              dimension: _icon,
-              child: Center(
-                child: SiteIcon(SiteIconKind.work, size: 26, color: c.text),
-              ),
-            ),
-          )
-        else
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(_icon * 0.24),
-              boxShadow: Shadows.soft(c.bg),
-            ),
-            child: ProjectIcon(project: projectBySlug(app.slug)!, size: _icon),
-          ),
-        const SizedBox(width: 14),
         Expanded(
-          child: Semantics(
-            // Read out when the visitor moves the screens, and not when they go on by themselves.
-            liveRegion: motion.byHand,
-            container: true,
-            label: app?.label ?? '${HomeCopy.reelTitle}. ${HomeCopy.reelHint}',
-            excludeSemantics: true,
-            child: Column(
+          child: _told(
+            app,
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(app?.name ?? HomeCopy.reelTitle, style: type.h3),
+                if (app == null)
+                  Text(HomeCopy.reelTitle, style: type.h3)
+                else
+                  // In the letters of the big titles, because this is the title of what is shown.
+                  OpensInTurn(
+                    front: motion.front,
+                    index: heroApps.indexOf(app) + 1,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        app.name,
+                        maxLines: 1,
+                        style: displayStyle(
+                          size: 27,
+                          stretch: 108,
+                          weight: 760,
+                          height: 1.12,
+                          color: c.text,
+                        ),
+                      ),
+                    ),
+                  ),
                 Text(app?.fact ?? HomeCopy.reelHint, style: type.small),
               ],
             ),
           ),
         ),
+        if (app != null) ...<Widget>[
+          const SizedBox(width: 10),
+          SiteLink(
+            href: app.href,
+            semanticLabel: app.link,
+            focusRadius: 22,
+            builder: (context, states) => PressMotion(
+              states: states,
+              child: GlassPill(
+                lit: states.active,
+                drop: GlassDrop.bead(c.button),
+                child: SizedBox.square(
+                  dimension: 44,
+                  child: Center(
+                    child: SiteIcon(
+                      SiteIconKind.arrowRight,
+                      size: 21,
+                      strokeWidth: 2.25,
+                      color: c.onButton,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
 }
 
-/// Stops the screens, and lets them go on again. A mouse on it or the keyboard focus does not count
-/// as using the phone, or the screens would not start while the hand is still there.
-class ReelPlayButton extends StatelessWidget {
-  const ReelPlayButton({required this.motion, super.key});
+/// The icons of the apps in one row, from [edge] to [edge] of the card. A tap brings the app onto the
+/// phone.
+class _Apps extends StatelessWidget {
+  const _Apps({required this.motion, required this.edge});
 
   final ReelMotion motion;
+  final double edge;
+
+  /// An icon, and the room it has for a finger.
+  static const double icon = 42;
+  static const double cell = 52;
+  static const double _high = 54;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: motion.plays,
-    builder: (context, plays, _) => Semantics(
-      container: true,
-      child: Pressable(
-        onPressed: motion.togglePlay,
-        semanticLabel: plays ? HomeCopy.reelPause : HomeCopy.reelPlay,
-        focusRadius: 18,
-        builder: (context, states) {
-          final c = context.colors;
-          return PressMotion(
-            states: states,
-            child: Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: quietFill(c, active: states.active),
-                shape: BoxShape.circle,
-              ),
-              child: StudioGlyph(
-                plays ? GlyphKind.pause : GlyphKind.play,
-                color: c.text,
-                size: 17,
-              ),
+  Widget build(BuildContext context) {
+    final ground = context.colors.bg;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final count = heroApps.length;
+        final icon = math.min(_Apps.icon, box.maxWidth / count * 0.8);
+        // The first icon stands in line with the words over it, and the last one as far from the
+        // other edge. The room around them reaches further out.
+        final side = math.max(
+          0.0,
+          (edge + icon / 2 - box.maxWidth / count / 2) / (1 - 1 / count),
+        );
+        final cell = (box.maxWidth - side * 2) / count;
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: side),
+          child: CustomPaint(
+            painter: _FramePainter(
+              place: motion.place,
+              count: heroApps.length,
+              icon: icon,
+              color: context.colors.text,
             ),
-          );
-        },
-      ),
-    ),
-  );
-}
-
-/// Tells the reel that the mouse or the keyboard focus is on [child], so the screens wait.
-class _InUse extends StatefulWidget {
-  const _InUse({required this.motion, required this.child});
-
-  final ReelMotion motion;
-  final Widget child;
-
-  @override
-  State<_InUse> createState() => _InUseState();
-}
-
-class _InUseState extends State<_InUse> {
-  bool _over = false;
-  bool _focused = false;
-
-  void _tell() => widget.motion.use(this, on: _over || _focused);
-
-  @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    includeSemantics: false,
-    onFocusChange: (focused) {
-      _focused = focused;
-      _tell();
-    },
-    child: MouseRegion(
-      opaque: false,
-      onEnter: (_) {
-        _over = true;
-        _tell();
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (final (i, app) in heroApps.indexed)
+                  Pressable(
+                    onPressed: () => motion.show(i + 1),
+                    semanticLabel: app.show,
+                    minSize: Size(cell, _high),
+                    focusRadius: icon * 0.23,
+                    builder: (context, states) => PressMotion(
+                      states: states,
+                      sink: 0.88,
+                      child: AppTip(
+                        name: app.name,
+                        icon: app.icon,
+                        child: AppIcon(app.icon, size: icon, ground: ground),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
       },
-      onExit: (_) {
-        _over = false;
-        _tell();
-      },
-      child: widget.child,
-    ),
-  );
+    );
+  }
 }
 
-/// A dot for each screen. The one of the screen that is shown is long, and it hands its length to
-/// the next while the screens move.
-class _DotsPainter extends CustomPainter {
-  _DotsPainter({required this.place, required this.count, required this.color})
-    : super(repaint: place);
+/// The frame around the icon of the app that is on the phone. It goes over to the next icon together
+/// with the screens. While the call is on the phone there is none.
+class _FramePainter extends CustomPainter {
+  _FramePainter({
+    required this.place,
+    required this.count,
+    required this.icon,
+    required this.color,
+  }) : super(repaint: place);
 
   final Animation<double> place;
+
+  /// How many icons. The ring of screens has one more, the call.
   final int count;
+  final double icon;
   final Color color;
 
-  static const double _dot = 7;
-  static const double _long = 20;
-  static const double _gap = 6;
-
-  static double widthFor(int count) =>
-      count * (_dot + _gap) - _gap + _long - _dot;
+  static const double _gap = 3;
+  static const double _line = 2.5;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final now = place.value % count;
-    var x = 0.0;
-    for (var i = 0; i < count; i++) {
-      final far = (now - i).abs();
-      final near = math.max(0.0, 1 - math.min(far, count - far));
-      final width = _dot + (_long - _dot) * near;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, (size.height - _dot) / 2, width, _dot),
-          const Radius.circular(_dot / 2),
-        ),
-        Paint()..color = color.withValues(alpha: 0.32 + 0.68 * near),
-      );
-      x += width + _gap;
+    final now = place.value % (count + 1);
+    // From the call to the first app, and from the last app to the call.
+    final seen = now < 1 ? now : math.min(1.0, count + 1 - now);
+    if (seen < 0.01) {
+      return;
     }
+    final at = (now - 1).clamp(0, count - 1);
+    final frame = Rect.fromCenter(
+      center: Offset(size.width / count * (at + 0.5), size.height / 2),
+      width: icon,
+      height: icon,
+    ).inflate(_gap + _line / 2 + (1 - seen) * 5);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(frame, Radius.circular(frame.width * 0.25)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _line
+        ..color = color.withValues(alpha: seen),
+    );
   }
 
   @override
-  bool shouldRepaint(_DotsPainter oldDelegate) =>
-      oldDelegate.place != place ||
-      oldDelegate.count != count ||
-      oldDelegate.color != color;
+  bool shouldRepaint(_FramePainter old) =>
+      old.place != place ||
+      old.count != count ||
+      old.icon != icon ||
+      old.color != color;
 }
 
-/// Shows child [front] and keeps the room of the tallest one. None of them while [front] is not one
-/// of them.
-class _OneOf extends StatelessWidget {
-  const _OneOf({
+/// Shows child [front] and keeps the room of the tallest one, so a change only fades and nothing is
+/// laid out again.
+class OneOf extends StatelessWidget {
+  const OneOf({
     required this.front,
     required this.children,
     this.alignment = Alignment.centerLeft,
+    super.key,
   });
 
   final int front;

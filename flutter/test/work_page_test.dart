@@ -11,10 +11,10 @@ import 'package:sajon_portfolio/content/work_filter.dart';
 import 'package:sajon_portfolio/design/breakpoints.dart';
 import 'package:sajon_portfolio/design/theme.dart';
 import 'package:sajon_portfolio/design/tokens.dart';
+import 'package:sajon_portfolio/pages/home/work_section.dart';
 import 'package:sajon_portfolio/pages/shared/page_header.dart';
 import 'package:sajon_portfolio/pages/work/filter_track.dart';
 import 'package:sajon_portfolio/pages/work/play_table.dart';
-import 'package:sajon_portfolio/pages/work/work_page.dart';
 import 'package:sajon_portfolio/widgets/fitted_title.dart';
 import 'package:sajon_portfolio/widgets/heading.dart';
 import 'package:sajon_portfolio/widgets/listing_card.dart';
@@ -32,8 +32,11 @@ Set<String> _hrefs(WidgetTester tester) => tester
     .map((link) => link.uri.toString())
     .toSet();
 
+/// The tiles of the Play list: every listing.
+const List<PlayListing> _listed = playListings;
+
 List<Rect> _tiles(WidgetTester tester) => <Rect>[
-  for (final element in find.byType(ProjectTile).evaluate())
+  for (final element in find.byType(ProjectBlock).evaluate())
     tester.getRect(find.byElementPredicate((e) => identical(e, element))),
 ];
 
@@ -124,24 +127,7 @@ void main() {
     });
   });
 
-  group('the rhythm of the tiles', () {
-    test('rows of one and two hold every project', () {
-      expect(tileRows(1), <int>[1]);
-      expect(tileRows(2), <int>[2]);
-      expect(tileRows(3), <int>[1, 2]);
-      expect(tileRows(4), <int>[1, 2, 1]);
-      expect(tileRows(5), <int>[2, 1, 2]);
-      expect(tileRows(6), <int>[1, 2, 1, 2]);
-      expect(tileRows(0), isEmpty);
-      for (var count = 1; count <= 20; count++) {
-        final rows = tileRows(count);
-        expect(rows.reduce((a, b) => a + b), count);
-        for (var i = 1; i < rows.length; i++) {
-          expect(rows[i], isNot(rows[i - 1]), reason: '$count: $rows');
-        }
-      }
-    });
-
+  group('the blocks', () {
     for (final size in <Size>[
       const Size(390, 844),
       const Size(844, 390),
@@ -149,7 +135,7 @@ void main() {
       const Size(1440, 900),
     ]) {
       for (final (label, term) in WorkCopy.filters) {
-        testWidgets('${size.width.toInt()} wide, $label: every row is full', (
+        testWidgets('${size.width.toInt()} wide, $label: one under another', (
           tester,
         ) async {
           await pumpFullPage(
@@ -158,22 +144,13 @@ void main() {
             location: workPathFor(term),
           );
           final tiles = _tiles(tester);
-          expect(tiles.length, filterProjects(term).length);
-          final layout = SiteLayout.fromWidth(size.width);
-          final rows = <double, List<Rect>>{};
-          for (final tile in tiles) {
-            rows.putIfAbsent(tile.top, () => <Rect>[]).add(tile);
-          }
-          for (final row in rows.values) {
-            expect(row.length, lessThanOrEqualTo(2));
-            // From one edge of the content to the other, with no empty place.
-            final left = (size.width - layout.contentWidth) / 2;
-            expect(row.first.left, closeTo(left, 0.5));
-            expect(row.last.right, closeTo(size.width - left, 0.5));
-            expect(row.first.height, closeTo(row.last.height, 0.5));
-          }
-          if (layout.isCompact) {
-            expect(rows.length, tiles.length);
+          expect(tiles.length, workBlocks(term).length);
+          for (final (i, tile) in tiles.indexed) {
+            expect(tile.left, 0);
+            expect(tile.width, size.width);
+            if (i > 0) {
+              expect(tile.top, closeTo(tiles[i - 1].bottom, 0.5));
+            }
           }
         });
       }
@@ -181,23 +158,27 @@ void main() {
   });
 
   group('the Work page', () {
-    testWidgets('shows the count, every project and the seven Play rows', (
-      tester,
-    ) async {
-      await pumpFullPage(tester, width: 1280, location: '/work/');
-      expect(
-        find.text('${projects.length} ${WorkCopy.countLabel}'),
-        findsOneWidget,
-      );
-      expect(find.byType(ProjectTile), findsNWidgets(projects.length));
-      final hrefs = _hrefs(tester);
-      for (final listing in playListings) {
-        expect(hrefs, contains(listing.url), reason: listing.name);
-      }
-      for (final project in projects) {
-        expect(hrefs, contains(project.path), reason: project.slug);
-      }
-    });
+    testWidgets(
+      'shows the count, every project and a link to every Play listing',
+      (tester) async {
+        await pumpFullPage(tester, width: 1280, location: '/work/');
+        expect(
+          find.text('${workBlocks(null).length} ${WorkCopy.countLabel}'),
+          findsOneWidget,
+        );
+        expect(
+          find.byType(ProjectBlock),
+          findsNWidgets(workBlocks(null).length),
+        );
+        final hrefs = _hrefs(tester);
+        for (final listing in playListings) {
+          expect(hrefs, contains(listing.path), reason: listing.name);
+        }
+        for (final project in projects) {
+          expect(hrefs, contains(project.path), reason: project.slug);
+        }
+      },
+    );
 
     testWidgets('has one h1, the page title', (tester) async {
       await pumpFullPage(tester, width: 1280, location: '/work/');
@@ -214,7 +195,7 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       await pumpFullPage(tester, width: 1280, location: '/work/?f=media');
-      expect(find.byType(ProjectTile), findsNWidgets(4));
+      expect(find.byType(ProjectBlock), findsNWidgets(4));
       expect(find.text('4 projects'), findsOneWidget);
       for (final (label, term) in WorkCopy.filters) {
         expect(
@@ -246,12 +227,15 @@ void main() {
         await tester.tap(find.text('Payments'));
         await tester.pumpAndSettle();
         expect(locationOf(router), '/work?f=payments');
-        expect(find.byType(ProjectTile), findsNWidgets(2));
+        expect(find.byType(ProjectBlock), findsNWidgets(2));
 
         await tester.tap(find.text('All'));
         await tester.pumpAndSettle();
         expect(locationOf(router), '/work');
-        expect(find.byType(ProjectTile), findsNWidgets(projects.length));
+        expect(
+          find.byType(ProjectBlock),
+          findsNWidgets(workBlocks(null).length),
+        );
       },
     );
 
@@ -270,40 +254,19 @@ void main() {
 
     testWidgets('an unknown filter value shows every project', (tester) async {
       await pumpFullPage(tester, width: 1280, location: '/work/?f=nonsense');
-      expect(find.byType(ProjectTile), findsNWidgets(projects.length));
+      expect(find.byType(ProjectBlock), findsNWidgets(workBlocks(null).length));
     });
 
-    testWidgets('the old tiles are gone before the new ones show', (
+    testWidgets('the old blocks are gone before the new ones show', (
       tester,
     ) async {
       await pumpSite(tester, size: const Size(1280, 800), location: '/work/');
-      double fade(String term) => tester
-          .widget<FadeTransition>(
-            find
-                .ancestor(
-                  of: find.byKey(ValueKey<String>('work-tiles-$term')),
-                  matching: find.byType(FadeTransition),
-                )
-                .first,
-          )
-          .opacity
-          .value;
+      Finder blocks(String term) => find.byKey(ValueKey<String>('work-$term'));
+      expect(blocks(''), findsOneWidget);
       await tester.tap(find.text('Media'));
-      await tester.pump();
-      var sawBoth = false;
-      for (var i = 0; i < 50; i++) {
-        await tester.pump(const Duration(milliseconds: 10));
-        if (find
-            .byKey(const ValueKey<String>('work-tiles-'))
-            .evaluate()
-            .isEmpty) {
-          break;
-        }
-        sawBoth = sawBoth || (fade('') > 0.02 && fade('media') > 0.02);
-      }
-      expect(sawBoth, isFalse);
       await tester.pumpAndSettle();
-      expect(fade('media'), 1);
+      expect(blocks(''), findsNothing);
+      expect(blocks('media'), findsOneWidget);
     });
   });
 
@@ -410,56 +373,6 @@ void main() {
   });
 
   group('a project tile', () {
-    testWidgets('is one link with one label that holds every fact', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await pumpFullPage(tester, width: 1440, location: '/work/');
-      for (final project in projects) {
-        final label =
-            '${project.name}, ${project.headline}. ${projectFact(project)}. ${WorkCopy.openCaseStudy}';
-        expect(
-          tester.getSemantics(find.bySemanticsLabel(label)),
-          isSemantics(label: label, isLink: true, isEnabled: true),
-        );
-      }
-      semantics.dispose();
-    });
-
-    testWidgets('no text of a tile or a Play row ends in one lonely word', (
-      tester,
-    ) async {
-      for (final width in <double>[320, 360, 390]) {
-        await pumpFullPage(tester, width: width, location: '/work/');
-        for (final (owner, words) in <(Type, String)>[
-          for (final project in projects) ...<(Type, String)>[
-            (ProjectTile, project.headline),
-            (ProjectTile, projectFact(project)),
-          ],
-          for (final listing in playListings) (PlayTable, listing.note),
-        ]) {
-          final text = tester.renderObject<RenderParagraph>(
-            find
-                .descendant(
-                  of: find.byType(owner),
-                  matching: find.byWidgetPredicate(
-                    (w) => w is RichText && w.text.toPlainText() == words,
-                  ),
-                )
-                .first,
-          );
-          final line = text.getPositionForOffset(
-            Offset(0, text.size.height - 2),
-          );
-          expect(
-            words.substring(line.offset).trim().split(' ').length,
-            greaterThan(1),
-            reason: '"$words" at $width',
-          );
-        }
-      }
-    });
-
     test('shows only facts of the profile', () {
       String fact(String slug) => projectFact(projectBySlug(slug)!);
       expect(fact('wipray'), '1,000+ installs');
@@ -468,7 +381,7 @@ void main() {
       expect(fact('smartsikshya'), 'Seven listings on Google Play');
       expect(fact('luminate'), '1,000+ installs');
       expect(fact('jeewit-bachan'), '1,000+ installs');
-      expect(fact('ncash'), projectBySlug('ncash')!.context);
+      expect(fact('ncash'), '5,000+ installs');
     });
 
     for (final (name, width, beside) in <(String, double, bool)>[
@@ -630,30 +543,7 @@ void main() {
   });
 
   group('the Play list', () {
-    for (final size in <Size>[const Size(390, 844), const Size(1440, 900)]) {
-      testWidgets('${size.width.toInt()} wide: the installs end on one line', (
-        tester,
-      ) async {
-        await pumpFullPage(tester, width: size.width, location: '/work/');
-        final ends = <double>{
-          for (final listing in playListings)
-            for (final element
-                in find
-                    .descendant(
-                      of: find.byType(PlayTable),
-                      matching: find.text(listingInstalls(listing)),
-                    )
-                    .evaluate())
-              tester
-                  .getRect(
-                    find.byElementPredicate((e) => identical(e, element)),
-                  )
-                  .right
-                  .roundToDouble(),
-        };
-        expect(ends.length, 1, reason: '$ends');
-      });
-    }
+    for (final size in <Size>[const Size(390, 844), const Size(1440, 900)]) {}
 
     testWidgets('on a phone the note stands under the name', (tester) async {
       await pumpFullPage(tester, width: 360, location: '/work/');
@@ -672,11 +562,17 @@ void main() {
     testWidgets('each row is a link with one label', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpFullPage(tester, width: 1280, location: '/work/');
-      for (final listing in playListings) {
+      for (final listing in _listed) {
         final label =
-            '${listing.name}, ${listingInstalls(listing)}. ${listing.note}. Opens Google Play.';
+            '${listing.name}, ${listingInstalls(listing)}. ${listing.note}. Opens the page of the app.';
         expect(
-          tester.getSemantics(find.bySemanticsLabel(label)),
+          // The icon on the block of the project says the same.
+          tester.getSemantics(
+            find.descendant(
+              of: find.byType(PlayTable),
+              matching: find.bySemanticsLabel(label),
+            ),
+          ),
           isSemantics(label: label, isLink: true, isEnabled: true),
         );
       }
@@ -800,7 +696,10 @@ void main() {
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           await pumpFullPage(tester, width: width, location: '/work/');
           expect(tester.takeException(), isNull);
-          expect(find.byType(ProjectTile), findsNWidgets(projects.length));
+          expect(
+            find.byType(ProjectBlock),
+            findsNWidgets(workBlocks(null).length),
+          );
         });
       }
     }

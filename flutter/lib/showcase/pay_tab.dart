@@ -11,6 +11,7 @@ import 'studio_clock.dart';
 import 'studio_glyph.dart';
 import 'studio_remote.dart';
 import 'studio_style.dart';
+import 'studio_tone.dart';
 import 'studio_widgets.dart';
 
 enum _Step { scan, amount, confirm, paid }
@@ -68,6 +69,7 @@ class _PayTabState extends State<PayTab> with TickerProviderStateMixin {
     _remote = StudioRemoteScope.of(context);
     _askForClock();
     _takeRemote();
+    _tellTone();
   }
 
   @override
@@ -82,6 +84,13 @@ class _PayTabState extends State<PayTab> with TickerProviderStateMixin {
       ? _remote?.attach(this, (act, value) => _next())
       : _remote?.detach(this);
 
+  /// The code and the receipt fill the screen with the brand colour.
+  bool get _onBrand => _step == _Step.scan || _step == _Step.paid;
+
+  void _tellTone() =>
+      StudioTone(deep: _onBrand || StudioStyle.of(context).night)
+          .dispatch(context);
+
   /// Only the scan line moves by itself.
   void _askForClock() =>
       _clock?.need(this, wanted: widget.active && _step == _Step.scan);
@@ -95,7 +104,8 @@ class _PayTabState extends State<PayTab> with TickerProviderStateMixin {
       }
     });
     _askForClock();
-    final target = step == _Step.scan || step == _Step.paid ? 1.0 : 0.0;
+    _tellTone();
+    final target = _onBrand ? 1.0 : 0.0;
     if (Motion.reduced(context)) {
       _filled.value = target;
     } else {
@@ -206,7 +216,6 @@ class _PayTabState extends State<PayTab> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final style = StudioStyle.of(context);
-    final onBrand = _step == _Step.scan || _step == _Step.paid;
     final reduced = Motion.reduced(context);
     return Focus(
       focusNode: _keyboard,
@@ -259,7 +268,7 @@ class _PayTabState extends State<PayTab> with TickerProviderStateMixin {
                   free.bottom,
                 ),
                 child: StudioOn(
-                  color: onBrand ? style.flood : style.bg,
+                  color: _onBrand ? style.flood : style.bg,
                   child: AnimatedSwitcher(
                     duration: Motion.base,
                     reverseDuration: Motion.fast,

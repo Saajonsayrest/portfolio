@@ -70,8 +70,6 @@ class _Step extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Divider(height: 1, thickness: 1, color: c.line),
-        const SizedBox(height: 20),
         Heading(level: 3, child: Text(step.title, style: type.h3)),
         const SizedBox(height: 8),
         BalancedText(step.body, style: type.body.copyWith(color: c.textMuted)),

@@ -6,7 +6,9 @@
     copy of this file per route and replaces the two markers below:
       HEAD   the title, description, share tags and JSON-LD of that route, and the colour of its
              first block (the top, top-end and top-words variables)
-      SHELL  the real text of that route as plain HTML, shown until the app paints
+      SHELL  the bars and the whole page as HTML, with its words, pictures and movement. The browser
+             scrolls and moves it. The one part that runs in Flutter is the phone of Services
+             (web/demo.js)
     The dark and light colours are the ones in lib/design/tokens.dart, the corners and the strip of
     paper are the ones in lib/design/shape.dart. test/web_shell_test.dart keeps them in step.
   -->
@@ -16,17 +18,12 @@
   <meta name="color-scheme" content="light dark">
   <!--HEAD-->
   <script>
-    // Before first paint: the shell and the app both start in the theme the visitor chose last time.
-    // Light is the default. Only the dark choice is stored (lib/platform/dom_web.dart).
+    // Before first paint: the page starts in the theme the visitor chose last time. Light is the
+    // default. Only the dark choice is stored (web/site.js).
     (function () {
-      // With scripts on, a loader covers the plain page until the app is ready (see #loader below).
-      // If the app has not come after ten seconds, the loader steps aside and the plain page, which
-      // is a complete site, can be read while the app keeps loading.
-      var root = document.documentElement;
-      root.classList.add('js');
-      setTimeout(function () {
-        if (!root.classList.contains('app-ready')) root.classList.add('app-failed');
-      }, 10000);
+      // The page is complete and shown at once. The class only shows the parts that need a script,
+      // such as the theme switch and the form of Contact.
+      document.documentElement.classList.add('js');
       try {
         if (localStorage.getItem('theme') === 'dark') {
           document.documentElement.setAttribute('data-theme', 'dark');
@@ -34,11 +31,35 @@
           if (m) m.setAttribute('content', '#070B13');
         }
       } catch (e) {}
+      // A circle grows from x and y, in shares of the window, and shows the new look of the page. For
+      // the next page, and for the other theme (web/site.js).
+      window.siteCircle = function (transition, x, y) {
+        var root = document.documentElement;
+        root.classList.add('theming');
+        transition.ready.then(function () {
+          var w = innerWidth, h = innerHeight;
+          var at = ' at ' + x * w + 'px ' + y * h + 'px)';
+          var reach = Math.hypot(Math.max(x, 1 - x) * w, Math.max(y, 1 - y) * h);
+          root.animate({ clipPath: ['circle(0' + at, 'circle(' + reach + 'px' + at] },
+            { duration: 560, easing: 'cubic-bezier(.45, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' });
+        }).catch(function () {});
+        transition.finished.finally(function () { root.classList.remove('theming'); });
+      };
+      // Has to listen before the page is painted for the first time.
+      window.addEventListener('pagereveal', function (event) {
+        try {
+          var tap = JSON.parse(sessionStorage.getItem('tap'));
+          sessionStorage.removeItem('tap');
+          if (event.viewTransition && tap) window.siteCircle(event.viewTransition, tap[0], tap[1]);
+        } catch (e) {}
+      });
     })();
   </script>
+  <!-- Chrome fetches a page while the pointer rests on its link, so it is there at the click. -->
+  <script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/*.*"}}]}, "eagerness": "moderate"}]}</script>
   <!-- The ?v= makes a browser fetch the icon again when it changes. A browser keeps a tab icon for a long time. -->
-  <link rel="icon" type="image/png" href="favicon.png?v=5">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png?v=5">
+  <link rel="icon" type="image/png" href="favicon.png?v=13">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png?v=13">
   <link rel="manifest" href="manifest.json">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Sajon Shrestha">
@@ -60,20 +81,18 @@
       font-display: swap;
     }
     :root {
-      --bg: #F3F8FC; --surface: #FFFFFF; --line: rgba(6, 24, 42, .15);
+      --bg: #F3F8FC; --surface: #FFFFFF;
       --text: #06182A; --muted: #3E5367; --faint: #4E6275;
       --accent: #01579B; --button: #06182A; --on-button: #FFFFFF;
-      --glass: rgba(255, 255, 255, .8);
       --soft: 0 14px 32px rgba(6, 24, 42, .1), 0 2px 6px rgba(6, 24, 42, .07);
       --inset: 8px; --corner: 30px; --pad: 20px; --gap: 64px;
       --sans: Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --title: Anybody, var(--sans);
     }
     [data-theme="dark"] {
-      --bg: #070B13; --surface: #111827; --line: rgba(220, 239, 255, .14);
+      --bg: #070B13; --surface: #111827;
       --text: #F1F6FB; --muted: #B6C4D3; --faint: #94A6B8;
       --accent: #54C5F8; --button: #54C5F8; --on-button: #06182A;
-      --glass: rgba(17, 24, 39, .8);
     }
     @media (min-width: 600px) { :root { --inset: 12px; --corner: 40px; --pad: 32px; --gap: 88px; } }
     @media (min-width: 1024px) { :root { --inset: 16px; --corner: 48px; --pad: 48px; --gap: 120px; } }
@@ -105,31 +124,309 @@
     [data-theme="dark"] .sh-block, [data-theme="dark"] .sh-foot { background: radial-gradient(circle min(112vw, 600px) at 75% 95%, var(--glow), var(--dusk) 42%, var(--night)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
     .sh-first { --ground: var(--top); --ground-end: var(--top-end); --night: var(--top-night); --dusk: var(--top-dusk); --glow: var(--top-glow); }
     .sh-foot { --ground: #01579B; --ground-end: #014478; --night: #09141D; --dusk: #0F3A5D; --glow: #1664A2; }
-    .sh-bright { --text: #06182A; --muted: #06182A; --faint: #06182A; --accent: #06182A; --button: #06182A; --on-button: #FFFFFF; --line: rgba(6, 24, 42, .22); }
-    .sh-deep, .sh-foot, [data-theme="dark"] .sh-block { --text: #FFFFFF; --muted: #FFFFFF; --faint: #FFFFFF; --accent: #FFFFFF; --button: #FFFFFF; --on-button: #06182A; --line: rgba(255, 255, 255, .28); }
+    .sh-bright { --text: #06182A; --muted: #06182A; --faint: #06182A; --accent: #06182A; --button: #06182A; --on-button: #FFFFFF; }
+    .sh-deep, .sh-foot, [data-theme="dark"] .sh-block { --text: #FFFFFF; --muted: #FFFFFF; --faint: #FFFFFF; --accent: #FFFFFF; --button: #FFFFFF; --on-button: #06182A; }
 
-    /* The header: the name and the button, the pages under them on a phone. */
-    .sh-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 8px 8px 8px 20px; margin-bottom: var(--inset); border-radius: 32px; background: var(--surface); box-shadow: var(--soft); font-size: 15px; }
-    .sh-top a { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; text-decoration: none; }
-    .sh-top .sh-brand { margin-right: auto; font-weight: 750; font-size: 18px; letter-spacing: -.01em; }
-    .sh-top nav { order: 3; flex: 1 0 100%; display: flex; flex-wrap: wrap; margin-left: -12px; }
-    .sh-top nav a { box-sizing: border-box; min-width: 48px; padding: 0 12px; font-weight: 600; border-radius: 24px; }
-    .sh-top nav a:hover, .sh-top nav a[aria-current] { background: var(--bg); }
-    .sh-top .sh-start { padding: 0 14px; border-radius: 24px; background: var(--button); color: var(--on-button); font-weight: 650; }
-    @media (min-width: 760px) {
-      .sh-top { padding-left: 28px; }
-      .sh-top .sh-brand { font-size: 21px; }
-      .sh-top nav { order: 0; flex: none; margin: 0 12px 0 0; }
-      .sh-top nav a { padding: 0 18px; }
-      .sh-top .sh-start { padding: 0 22px; }
+    /* THE BARS: his mark and name, the pages with "Start", the theme switch. They float over the
+       page. web/site.js fills the border of the name with the scroll and moves the drop, and says what colour lies
+       under them (data-on at the top, data-foot at the bottom). */
+    html { scroll-padding-top: 100px; }
+    #bars { --bar: 52px; --edge: 16px; --words: #06182A; --half: #01579B; --pane: rgba(255, 255, 255, .5); --drop: rgba(6, 24, 42, .09); --dim: 1.04; --sat: 1.15; --rim: 255, 255, 255, 1; --glow: rgba(255, 255, 255, .5); --hem: rgba(6, 24, 42, .07); position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; pointer-events: none; font: 620 15px/1 var(--sans); }
+    #bars[data-on="deep"], [data-theme="dark"] #bars { --words: #FFFFFF; --half: #54C5F8; --pane: rgba(6, 24, 42, .3); --drop: rgba(255, 255, 255, .18); --dim: .56; --sat: 1.35; --rim: 255, 255, 255, .6; --glow: rgba(255, 255, 255, .14); --hem: rgba(0, 0, 0, .2); }
+    #bars > * { position: absolute; top: calc(var(--inset) + 8px); box-sizing: border-box; height: var(--bar); border-radius: 31px; pointer-events: auto; }
+    :where(#bars) a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+    #bars :focus-visible { outline: 3px solid var(--words); outline-offset: 3px; }
+
+    /* His mark and his name, on the same clear glass as the other two pieces. On a phone
+       the name folds behind the mark while somebody reads on, and comes back on the way up. */
+    .bar-me { left: var(--edge); display: flex; align-items: center; gap: 10px; width: var(--whole, auto); padding: 0 22px 0 calc(var(--bar) / 2 - 14px); overflow: clip; font: 720 21px/1 var(--title); font-stretch: 100%; letter-spacing: -.01em; white-space: nowrap; transition: width .44s cubic-bezier(.3, 1.12, .4, 1), scale .3s cubic-bezier(.3, 1.5, .5, 1); }
+    .bar-me:active { scale: .96; }
+    .bar-mark { position: relative; flex: none; width: 28px; fill: currentColor; }
+    /* The border fills up as far as the page is scrolled (--at). */
+    .bar-way { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    .bar-way rect { x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); rx: calc(var(--bar) / 2 - 1.5px); fill: none; stroke: var(--half); stroke-width: 3px; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--at, 0)); transition: stroke .25s, stroke-dashoffset .18s linear; }
+    .bar-me span { position: relative; transition: opacity .26s, translate .44s cubic-bezier(.3, 1.12, .4, 1); }
+
+    /* Liquid glass, in layers, and the same for every piece. The glass has no colour of its own: it
+       takes the colour of the page and only makes it softer. The lip is a second pane around the edge,
+       clearer and brighter, like the thick rim of a lens. A hair of light runs along the edge, brightest
+       at two corners, a soft glow lies inside it, and the shadow is wide and only outside. In Chrome the
+       pane really bends the page at its edge (web/site.js). One shadow outside, because Safari draws a
+       faint square at the corners of a box this round when it has two. */
+    .glass { color: var(--words); isolation: isolate; box-shadow: 0 8px 28px rgba(6, 24, 42, .15); transition: color .25s; }
+    .glass::before, .glass::after, .bar-lip { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+    .glass::before { background: radial-gradient(90px circle at var(--mx, 50%) var(--my, -60px), rgba(255, 255, 255, var(--lamp, 0)), transparent) var(--pane); -webkit-backdrop-filter: blur(7px) saturate(var(--sat)) brightness(var(--dim)); backdrop-filter: blur(7px) saturate(var(--sat)) brightness(var(--dim)); box-shadow: inset 0 0 0 .5px var(--hem), inset 0 1px 3px var(--glow), inset 0 0 14px var(--glow); transition: background-color .25s; }
+    .bar-lip { padding: 4px; -webkit-backdrop-filter: blur(1.5px) saturate(1.3) brightness(1.1); backdrop-filter: blur(1.5px) saturate(1.3) brightness(1.1); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    .glass::after { padding: 1px; background: linear-gradient(to bottom right, rgba(var(--rim)), rgba(255, 255, 255, .4) 22%, rgba(255, 255, 255, .16) 45%, rgba(255, 255, 255, .16) 55%, rgba(255, 255, 255, .4) 78%, rgba(var(--rim))); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    .bends .bar-lip, .calm .bar-lip { display: none; }
+    .calm .glass::before { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: color-mix(in srgb, var(--pane), var(--solid, #DDEEFC) 78%); }
+    .calm #bars[data-on="deep"], .calm[data-theme="dark"] #bars { --solid: #16293B; }
+
+    .bar-pages { right: calc(var(--edge) + var(--bar) + 10px); display: flex; align-items: center; padding: 0 6px; }
+    .bar-pages a { position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: calc(var(--bar) - 12px); padding: 0 11px; border-radius: 31px; transition: scale .3s cubic-bezier(.3, 1.5, .5, 1); }
+    .bar-pages a:active { scale: .93; }
+    .bar-pages svg { display: none; }
+    .bar-pages .bar-start { margin-left: 6px; padding: 0 18px; background: var(--words); color: #FFFFFF; transition: background-color .25s, color .25s, scale .3s cubic-bezier(.3, 1.5, .5, 1); }
+    #bars[data-on="deep"] .bar-start, [data-theme="dark"] #bars .bar-start { color: #06182A; }
+    .bar-long { display: none; }
+    /* The drop under the open page. It flows to the page the pointer is on. */
+    .bar-drop { position: absolute; top: 6px; left: 0; z-index: -1; width: var(--dw, 0); height: calc(100% - 12px); border-radius: 31px; background: var(--drop); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), 0 1px 4px rgba(6, 24, 42, .1); opacity: var(--dop, 0); transform: translateX(var(--dx, 0)); transition: transform .46s cubic-bezier(.3, 1.28, .5, 1), width .46s cubic-bezier(.3, 1.28, .5, 1), opacity .2s, background-color .25s; }
+    /* A button has a solid background of its own in every browser. Under glass it has to go. */
+    .bar-theme { right: var(--edge); display: none; width: var(--bar); padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    html.js .bar-theme { display: grid; place-items: center; }
+    .bar-theme svg { width: 23px; fill: currentColor; transition: rotate .6s cubic-bezier(.3, 1.3, .5, 1); }
+    [data-theme="dark"] .bar-theme svg { rotate: -140deg; }
+    @media (min-width: 720px) { #bars { --edge: max(calc(var(--inset) + var(--pad) - 12px), calc((100vw - 1344px) / 2)); } }
+    @media (min-width: 1024px) { #bars { --bar: 56px; } .bar-pages a { padding: 0 18px; } .bar-pages .bar-start { padding: 0 22px; } .bar-long { display: inline; } .bar-short { display: none; } }
+    @media (min-width: 1240px) { .bar-pages { right: auto; left: 50%; translate: -50%; } }
+    @media (max-height: 519.98px) { #bars { --bar: 48px; } }
+    /* On a phone the pages stand under the thumb. */
+    @media (max-width: 719.98px) and (min-height: 520px), (max-width: 559.98px) {
+      #bars .bar-pages { top: auto; right: 16px; bottom: max(10px, calc(env(safe-area-inset-bottom) - 6px)); left: 16px; height: 62px; max-width: 480px; margin: 0 auto; transform-origin: 50% 100%; transition: color .25s, scale .32s ease; }
+      #bars[data-foot="bright"] .bar-pages, #bars[data-foot="light"] .bar-pages { --words: #06182A; --pane: rgba(255, 255, 255, .5); --drop: rgba(6, 24, 42, .09); --dim: 1.04; --sat: 1.15; --rim: 255, 255, 255, 1; --glow: rgba(255, 255, 255, .5); --hem: rgba(6, 24, 42, .07); --solid: #DDEEFC; }
+      #bars[data-foot="deep"] .bar-pages, [data-theme="dark"] #bars:where(:not([data-foot="light"])) .bar-pages { --words: #FFFFFF; --pane: rgba(6, 24, 42, .3); --drop: rgba(255, 255, 255, .18); --dim: .56; --sat: 1.35; --rim: 255, 255, 255, .6; --glow: rgba(255, 255, 255, .14); --hem: rgba(0, 0, 0, .2); --solid: #16293B; }
+      #bars[data-foot="bright"] .bar-start, #bars[data-foot="light"] .bar-pages .bar-start { color: #FFFFFF; }
+      #bars[data-foot="deep"] .bar-start, [data-theme="dark"] #bars:where(:not([data-foot="light"])) .bar-start { color: #06182A; }
+      #bars.back .bar-pages { scale: .88; }
+      #bars.back .bar-me:not(:focus-visible) { width: var(--bar); }
+      #bars.back .bar-me:not(:focus-visible) span { opacity: 0; translate: -14px 0; }
+      .bar-pages a:not(.bar-start) { flex: 1 1 0; flex-direction: column; gap: 4px; height: 50px; padding: 0; font-size: 12px; }
+      .bar-pages svg { display: block; width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      /* The open page has the same drawing, filled. */
+      .bar-pages .bar-full, .bar-pages a[aria-current] svg > :not(.bar-full) { display: none; }
+      .bar-pages a[aria-current] .bar-full { display: block; fill: currentColor; }
+      .bar-pages .bar-start { height: 48px; padding: 0 19px; }
+      .bar-long { display: none; }
+      .bar-short { display: inline; }
     }
-    /* With room for it, the header stays in sight as a pane of glass. */
-    @media (min-width: 760px) and (min-height: 521px) {
-      html { scroll-padding-top: 100px; }
-      .sh-top { position: sticky; top: var(--inset); z-index: 1; }
-      @supports ((backdrop-filter: blur(22px)) or (-webkit-backdrop-filter: blur(22px))) {
-        .sh-top { background: var(--glass); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+    @media (max-width: 359.98px) { #bars .bar-pages { right: 8px; left: 8px; } .bar-pages .bar-start { padding: 0 14px; } }
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { #bars .glass::before { -webkit-backdrop-filter: none; backdrop-filter: none; } .bar-lip { display: none; } #bars, #bars[data-foot="bright"] .bar-pages { --pane: #FFFFFF; } #bars[data-on="deep"], [data-theme="dark"] #bars, #bars[data-foot="deep"] .bar-pages, [data-theme="dark"] #bars .bar-pages { --pane: #06182A; } #bars[data-foot="light"] .bar-pages { --pane: #FFFFFF; } }
+    @media (prefers-reduced-motion: reduce) { #bars, #bars * { transition: none !important; } }
+    @media print { #bars { display: none; } }
+
+    /* The next page opens as a circle out of the link that was followed (the script in the head). Going
+       back is a short fade. The bars have no name of their own here: a browser photographs a named
+       part by itself, and glass without the page behind it gets dark corners. */
+    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+    ::view-transition-group(root) { animation-duration: .24s; }
+    .theming::view-transition-old(root), .theming::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+    /* Pictures. A screen stands in a thin phone, a store poster in a white edge. --pw is the width. */
+    :where(#shell) img { display: block; max-width: 100%; height: auto; }
+    .sh-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* One shadow only: Safari draws a faint square at the corners when a box this round has two. */
+    .sh-phone, .sh-poster { display: block; box-sizing: border-box; flex: none; width: var(--pw); box-shadow: 0 26px 46px rgba(6, 24, 42, .25); }
+    .sh-phone, .sh-device { padding: calc(var(--pw) * .032); border-radius: calc(var(--pw) * .15); background: #06182A; outline: calc(var(--pw) * .005) solid rgba(255, 255, 255, .16); outline-offset: calc(var(--pw) * -.005); }
+    .sh-poster { padding: calc(var(--pw) * .025); border-radius: calc(var(--pw) * .11); background: #FFFFFF; }
+    .sh-phone img, .sh-poster img { width: 100%; border-radius: calc(var(--pw) * .118); background: #0D1B2A; }
+    .sh-poster img { border-radius: calc(var(--pw) * .085); }
+    .sh-icon { flex: none; border-radius: 23%; }
+
+    /* THE FIRST SCREEN OF HOME. One large phone with a call from Sajon. The scroll brings one app after
+       the other onto it, and the whole block takes the colour of the app. The browser moves all of it
+       by itself, tied to the scroll (view-timeline), so no script runs while a finger moves the page.
+       --i is the number of an app, 1 to 5, --step the way the page scrolls for each, --move how much of
+       it brings the next one (it stands still for the rest), and --steps how many the phone is held.
+       Services has the same first screen with six demos. */
+    .sh-hero { --t: min(calc((100vw - 2 * (var(--inset) + var(--pad))) / 5.55), 126px); --high: 100svh; --part: .3; --step: calc(var(--part) * var(--high)); --steps: 5.3; --move: .75; --pw: clamp(176px, min(calc(100vw - 2 * var(--inset) - 28px), calc((100lvh - var(--inset) - 82px) / 2.0972)), 430px); position: relative; }
+    .sh-open.sh-hero { padding: 0; background: var(--ground); }
+    [data-theme="dark"] .sh-open.sh-hero { background: var(--night); }
+    .sh-grounds { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: clip; border-radius: inherit; }
+    /* As high as the window can get. It is higher when the bars of the browser are away. */
+    .sh-grounds i { position: sticky; top: 0; display: block; height: 100lvh; margin-bottom: -100lvh; background: linear-gradient(to bottom right, var(--ground), var(--ground-end)); }
+    .sh-grounds i + i { opacity: 0; }
+    [data-theme="dark"] .sh-grounds i { background: radial-gradient(circle min(112vw, calc(.9 * var(--high))) at 75% 95%, var(--glow), var(--dusk) 42%, var(--night)); }
+    .sh-stage { position: relative; padding: 84px var(--pad) 0; }
+    .sh-lines { font-family: var(--title); font-weight: 740; font-size: calc(var(--t) * 5.55 / var(--ems, 5.55)); line-height: 1.04; }
+    .sh-lines span { display: block; font-stretch: var(--n); letter-spacing: var(--ns); white-space: nowrap; }
+    .sh-call .sh-lede { max-width: 560px; margin-top: 18px; }
+    .sh-call .sh-actions { margin-top: 24px; }
+    .sh-hold { display: grid; margin: 30px calc(14px - var(--pad)) 0; padding-bottom: 28px; }
+    .sh-hold > * { grid-area: 1 / 1; }
+    .sh-device { position: relative; box-sizing: border-box; width: var(--pw); margin: 0 auto; box-shadow: 0 30px 50px rgba(6, 24, 42, .28); }
+    .sh-screen { position: relative; container-type: inline-size; aspect-ratio: 1080 / 2346; overflow: hidden; border-radius: calc(var(--pw) * .118); background: #0D1B2A; }
+    .sh-scr { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: #0D1B2A; color: #06182A; }
+    .sh-scr + .sh-scr { transform: translateY(101%); }
+    .sh-scr + .sh-scr img { width: 100%; height: 100%; object-fit: cover; }
+    .sh-photo { position: absolute; bottom: 0; left: -54.67cqw; width: 164.7cqw; max-width: none; }
+    .sh-status { position: absolute; top: 0; left: 0; width: 100%; font: 700 16px var(--sans); }
+    .sh-status .sh-line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+    .sh-caller { position: absolute; top: 21cqw; right: 0; left: 0; text-align: center; white-space: nowrap; }
+    .sh-caller strong { display: block; font-size: 11.6cqw; font-weight: 700; line-height: 1.15; }
+    .sh-caller span { font-size: 5.6cqw; font-weight: 550; }
+    .sh-answer { position: absolute; right: 0; bottom: 0; left: 0; display: flex; justify-content: space-between; box-sizing: border-box; height: 71.7cqw; padding: 0 1.5cqw 8cqw; background: linear-gradient(rgba(6, 24, 42, 0), rgba(6, 24, 42, .7) 55%, rgba(6, 24, 42, .9)); color: #FFFFFF; }
+    .sh-answer a { display: grid; justify-items: center; align-content: end; gap: 2.4cqw; width: 32cqw; font-size: 5.33cqw; font-weight: 600; line-height: 1.2; text-decoration: none; }
+    .sh-answer i { position: relative; display: grid; place-items: center; width: 22.6cqw; height: 22.6cqw; box-sizing: border-box; border: .5cqw solid rgba(255, 255, 255, .45); border-radius: 50%; background: rgba(255, 255, 255, .28); transition: scale .3s cubic-bezier(.3, 1.5, .5, 1); }
+    .sh-answer a:hover i { scale: 1.07; }
+    .sh-answer a + a i { background: #15893F; }
+    .sh-answer a + a i::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%; box-shadow: 0 0 0 1cqw #35D07F; opacity: 0; animation: sh-ring 1.7s ease-out 1.4s 3; }
+    @keyframes sh-ring { from { opacity: .9; scale: 1; } to { opacity: 0; scale: 1.7; } }
+    .sh-answer svg { width: 11.3cqw; fill: #FFFFFF; }
+    /* The phone of Services starts with its home screen: six demos and a view of hills, like the ones in
+       the demos. The live one lies over the pictures and only comes up while they stand still
+       (web/demo.js). A finger that goes up or down on it still moves the page. */
+    .sh-wall { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #C4E4FB; }
+    .sh-wall circle { fill: #FFF1C9; }
+    .sh-wall circle + circle { fill: #FFD37A; }
+    .sh-wall path { fill: #8FC6F0; }
+    .sh-wall path + path { fill: #4A90D0; }
+    .sh-wall path + path + path { fill: #1A5FA9; }
+    [data-theme="dark"] .sh-wall { background: #0C1D35; }
+    [data-theme="dark"] .sh-wall circle { fill: #1C3557; }
+    [data-theme="dark"] .sh-wall circle + circle { fill: #F2E9CF; }
+    [data-theme="dark"] .sh-wall path { fill: #1B4876; }
+    [data-theme="dark"] .sh-wall path + path { fill: #143759; }
+    [data-theme="dark"] .sh-wall path + path + path { fill: #0E2540; }
+    .sh-launch { position: absolute; top: 27cqw; right: 7cqw; left: 7cqw; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9cqw 0; }
+    .sh-launch a { display: grid; justify-items: center; gap: 2.6cqw; font-size: 5.1cqw; font-weight: 650; line-height: 1.2; text-decoration: none; transition: scale .3s cubic-bezier(.3, 1.5, .5, 1); }
+    .sh-launch a:active { scale: .93; }
+    .sh-launch .sh-tile { width: 21.5cqw; height: 21.5cqw; border-radius: 5.6cqw; box-shadow: 0 2cqw 5cqw rgba(6, 24, 42, .2); }
+    [data-theme="dark"] .sh-launch, [data-theme="dark"] .sh-scr:has(.sh-wall) { color: #FFFFFF; }
+    .sh-tile { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 11px; background: var(--tile); color: #06182A; }
+    .sh-tile svg { width: 58%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .sh-live { position: absolute; top: calc(var(--pw) * .032); right: calc(var(--pw) * .032); bottom: calc(var(--pw) * .032); left: calc(var(--pw) * .032); overflow: hidden; border-radius: calc(var(--pw) * .118); opacity: 0; pointer-events: none; transition: opacity .1s; }
+    .sh-live.on { opacity: 1; pointer-events: auto; transition: opacity .28s; }
+    .sh-live, .sh-live * { touch-action: pan-y !important; }
+    /* Where the scroll does not move the phone, an icon opens its demo (web/demo.js). */
+    .sh-demos:not(.moves) .sh-scr.picked { transform: none; }
+    /* A sheet of glass in the lower part of the phone, with the same space on three sides. */
+    .sh-tray { position: relative; z-index: 1; display: grid; gap: 10px; align-self: end; box-sizing: border-box; width: calc(var(--pw) * .936 - 16px); margin: 0 auto calc(var(--pw) * .032 + 8px); padding: 10px 12px 12px; border-radius: calc(var(--pw) * .118 - 8px); background: rgba(255, 255, 255, .56); -webkit-backdrop-filter: blur(12px) saturate(1.7); backdrop-filter: blur(12px) saturate(1.7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3), inset 0 5px 10px -5px #FFFFFF, inset 0 -8px 12px -8px rgba(255, 255, 255, .8), 0 14px 30px rgba(6, 24, 42, .26); }
+    .sh-hero.deep .sh-tray, [data-theme="dark"] .sh-hero:not(.light) .sh-tray { background: rgba(6, 24, 42, .56); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2), inset 0 5px 10px -5px rgba(255, 255, 255, .6), inset 0 -8px 12px -8px rgba(255, 255, 255, .35), 0 14px 30px rgba(0, 0, 0, .34); }
+    .calm .sh-tray { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(224, 240, 252, .88); }
+    .calm .sh-hero.deep .sh-tray, .calm[data-theme="dark"] .sh-hero:not(.light) .sh-tray { background: rgba(6, 24, 42, .82); }
+    .sh-tales { display: grid; }
+    .sh-tale { grid-area: 1 / 1; display: none; color: var(--text); }
+    .sh-tale-name { font-stretch: var(--n); line-height: 1.04; }
+    .sh-tale-name span { display: block; font-stretch: var(--n); letter-spacing: var(--ns); white-space: nowrap; }
+    .sh-proof { font-weight: 650; }
+    .sh-dock { transition: color .3s; }
+    .sh-dock > p:first-child { font-size: 15px; font-weight: 650; line-height: 1.3; }
+    .sh-hero.deep .sh-dock, [data-theme="dark"] .sh-dock { color: #FFFFFF; }
+    .sh-hero.light .sh-dock { color: #06182A; }
+    .sh-dock-row { display: flex; gap: 14px; margin-top: 8px; }
+    .sh-dock-row a { display: block; width: 44px; height: 44px; border-radius: 11px; outline: 2.5px solid transparent; outline-offset: 3px; transition: outline-color .25s, scale .3s cubic-bezier(.3, 1.5, .5, 1); }
+    .sh-dock-row a:hover { scale: 1.08; }
+    .sh-dock-row a:active { scale: .92; }
+    .sh-dock-row a[aria-current] { outline-color: currentColor; }
+    .sh-dock-row img { width: 44px; border-radius: 11px; }
+
+    /* Side by side in a window that is wider than high. */
+    @media (min-width: 1024px) and (min-height: 560px) and (min-aspect-ratio: 11/10) {
+      .sh-hero { --t: min(10vw, calc(.146 * var(--high)), 147px); --pw: min(calc((var(--high) - 2 * var(--inset) - 122px) / 2.0972), 27vw, 440px); }
+      .sh-stage { position: sticky; top: var(--inset); display: grid; grid-template: "call phone" 1fr "dock phone" auto / minmax(0, calc(var(--t) * 5.6)) auto; justify-content: space-between; column-gap: 48px; box-sizing: border-box; height: calc(var(--high) - 2 * var(--inset)); padding: 88px max(var(--pad), calc((100% - 1320px) / 2)) 34px; }
+      .sh-hold, .sh-tray { display: contents; }
+      .sh-call, .sh-tales { grid-area: call; align-self: center; }
+      .sh-tale { align-content: center; }
+      .sh-device { grid-area: phone; align-self: end; margin: 0 clamp(0px, 4vw, 72px) 0 0; }
+      .sh-dock { grid-area: dock; justify-self: start; padding: 13px 22px 14px 18px; border-radius: 28px; background: rgba(255, 255, 255, .26); box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, .8), inset 0 0 0 1px rgba(255, 255, 255, .26), 0 14px 32px rgba(6, 24, 42, .1); }
+      .sh-hero.deep .sh-dock, [data-theme="dark"] .sh-dock { background: rgba(255, 255, 255, .13); }
+      .sh-tale-name { margin: 10px 0 20px; font-size: calc(var(--t) * 1.077); }
+      .sh-promise { font-weight: 650; }
+      .sh-about, .sh-proof { font-size: clamp(18px, calc(16.67px + .37vw), 22px); line-height: 1.48; }
+      .sh-go { margin-top: 28px; }
+    }
+    /* In one column a glass tray over the foot of the phone says which app it is. Until the first app
+       comes, the same place says what the icons do. */
+    @media not all and (min-width: 1024px) and (min-height: 560px) and (min-aspect-ratio: 11/10) {
+      .sh-tale { grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 2px 10px; }
+      .sh-promise, .sh-tale:has(.sh-proof) .sh-about { display: none; }
+      .sh-tale-name { grid-area: 1 / 1; font-size: 23px; font-stretch: 96%; white-space: nowrap; }
+      .sh-about, .sh-proof { grid-area: 2 / 1; font-size: 14px; line-height: 1.35; }
+      /* The names of the demos are longer. On a small phone they are all there is room for. */
+      .sh-tale-name:has(span) { font-size: 21px; font-stretch: 84%; line-height: 1.12; white-space: normal; }
+      .sh-tale-name span { display: inline; font-stretch: inherit; letter-spacing: 0; white-space: normal; }
+      .sh-demos .sh-about { display: none; }
+      .sh-demos .sh-tale-name { grid-row: 1 / 3; }
+      /* The tray lies on the screen of the phone, so its words follow the screen and not the block. */
+      .sh-tale[data-screen="light"] { --text: #06182A; --on-button: #FFFFFF; }
+      .sh-tale[data-screen="deep"], [data-theme="dark"] .sh-demos .sh-tale { --text: #FFFFFF; --on-button: #06182A; }
+      .sh-demos[data-live="light"] .sh-tale[data-screen] { --text: #06182A; --on-button: #FFFFFF; }
+      .sh-demos[data-live="deep"] .sh-tale[data-screen] { --text: #FFFFFF; --on-button: #06182A; }
+      /* The words of the link stay for a screen reader. There is only room for its arrow. */
+      .sh-go { grid-area: 1 / 2 / 3 / 3; }
+      .sh-go a { position: relative; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; overflow: hidden; font-size: 0; background: var(--text); box-shadow: none; }
+      .sh-go a::after { content: ""; width: 9px; height: 9px; margin-left: -4px; border: solid var(--on-button); border-width: 2.4px 2.4px 0 0; border-radius: 1.5px; rotate: 45deg; }
+      .sh-tales, .sh-dock > p:first-child { grid-area: 1 / 1; min-height: 58px; }
+      .sh-dock { display: contents; }
+      .sh-dock > p:first-child { display: grid; align-items: center; font-size: 17px; }
+      .sh-dock-row { grid-area: 2 / 1; justify-content: space-between; gap: 6px; margin: 0; }
+      /* On a narrow phone the icons share the tray and get smaller, never wider than it. */
+      .sh-tray { grid-template-columns: minmax(0, 1fr); }
+      .sh-tray .sh-dock-row a { flex: 0 1 44px; min-width: 0; height: auto; aspect-ratio: 1; border-radius: 25%; outline-offset: 2px; }
+      .sh-tray .sh-dock-row a > * { width: 100%; height: 100%; border-radius: 25%; }
+    }
+
+    /* The movement of the first screen. Without scroll timelines, in a low window and with less motion
+       the block is as high as its content and the icons open the projects. */
+    @supports (animation-timeline: view()) {
+      @media (prefers-reduced-motion: no-preference) and (min-height: 560px) {
+        /* The inset is 0, or the timeline would take the scroll-padding of the page for it. */
+        .sh-hero { view-timeline: --reel block 0px; }
+        .sh-tale { display: grid; }
+        .sh-grounds i + i, .sh-scr, .sh-tale { animation: linear both; animation-timeline: --reel; }
+        .sh-grounds i + i { animation-name: sh-shine; animation-range: contain calc(var(--w, 0px) + (var(--i) - .1 - var(--move)) * var(--step)) contain calc(var(--w, 0px) + (var(--i) - .25) * var(--step)); }
+        .sh-scr { --come: contain calc(var(--w, 0px) + (var(--i) - .2 - var(--move)) * var(--step)) contain calc(var(--w, 0px) + (var(--i) - .2) * var(--step)); --go: contain calc(var(--w, 0px) + (var(--i) + .8 - var(--move)) * var(--step)) contain calc(var(--w, 0px) + (var(--i) + .8) * var(--step)); }
+        .sh-scr + .sh-scr { animation-name: sh-rise, sh-under; animation-range: var(--come), var(--go); animation-timing-function: cubic-bezier(.35, 0, .25, 1), cubic-bezier(.35, 0, .25, 1); }
+        .sh-scr:first-child { animation-name: sh-under, sh-dim; animation-range: var(--go); animation-timing-function: cubic-bezier(.35, 0, .25, 1); }
+        .sh-scr:last-child { animation-name: sh-rise; }
+        /* Only the picture gets darker. Its screen stays solid, or the screens under it shine through. */
+        .sh-scr + .sh-scr:not(:last-child) img { animation: sh-dim linear both; animation-timeline: --reel; animation-range: var(--go); animation-timing-function: cubic-bezier(.35, 0, .25, 1); }
+        /* The words of one app are gone before the ones of the next come. */
+        .sh-tale { animation-name: sh-tale; animation-range: contain calc(var(--w, 0px) + (var(--i) - .23 - var(--move) / 2) * var(--step)) contain calc(var(--w, 0px) + (var(--i) + .77 - var(--move) / 2) * var(--step)); }
+        .sh-tale:last-child { animation-name: sh-tale-last; }
+        .sh-tray .sh-dock > p:first-child { animation: sh-leave linear both; animation-timeline: --reel; animation-range: contain calc(var(--w, 0px) + .06 * var(--step)) contain calc(var(--w, 0px) + .42 * var(--step)); }
+        @keyframes sh-leave { to { opacity: 0; visibility: hidden; transform: translateY(-26px); } }
+        @keyframes sh-shine { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes sh-rise { from { transform: translateY(101%); } to { transform: none; } }
+        @keyframes sh-under { from { translate: 0 0; } to { translate: 0 -28%; } }
+        @keyframes sh-dim { from { opacity: 1; } to { opacity: .5; } }
+        @keyframes sh-tale { from { opacity: 0; visibility: hidden; transform: translateY(26px); } 18%, 84% { opacity: 1; visibility: visible; transform: none; } to { opacity: 0; visibility: hidden; transform: translateY(-26px); } }
+        @keyframes sh-tale-last { from { opacity: 0; visibility: hidden; transform: translateY(26px); } 18%, to { opacity: 1; visibility: visible; transform: none; } }
       }
+      /* In one column the phone fills the window from the top bar down, and holds there. The glass sheet
+         holds on to the lower edge of the window, over the lower bar, and not to the phone: so it is
+         in its place with and without the bars of the browser. */
+      @media not all and (min-width: 1024px) and (min-height: 560px) and (min-aspect-ratio: 11/10) {
+        @media (prefers-reduced-motion: no-preference) and (min-height: 560px) {
+          .sh-hold { --nav: 20px; display: flex; flex-direction: column; justify-content: space-between; height: calc(2.0972 * var(--pw) + var(--steps) * var(--step)); }
+          .sh-hold > .sh-device { position: sticky; top: calc(var(--inset) + 68px); }
+          .sh-tray { position: sticky; bottom: var(--nav); margin-bottom: 0; animation: sh-tray linear both; animation-timeline: --reel; animation-range: contain calc(var(--w, 0px) - .5 * var(--step)) contain var(--w, 0px); }
+          @keyframes sh-tray { from { opacity: 0; visibility: hidden; transform: translateY(40px); } to { opacity: 1; visibility: visible; transform: none; } }
+        }
+        @media (max-width: 719.98px) and (min-height: 560px) { .sh-hold { --nav: calc(max(10px, env(safe-area-inset-bottom) - 6px) + 62px + 10px); } }
+      }
+      @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (min-height: 560px) and (min-aspect-ratio: 11/10) {
+        .sh-hero { height: calc(var(--high) - 2 * var(--inset) + var(--steps) * var(--step)); }
+        .sh-call { animation: sh-leave linear both; animation-timeline: --reel; animation-range: contain calc(.06 * var(--step)) contain calc(.42 * var(--step)); }
+        .sh-tray .sh-dock > p:first-child { animation: none; }
+      }
+      /* The phones of a project come up with the scroll, the ones behind later. */
+      @media (prefers-reduced-motion: no-preference) {
+        .sh-phones > *, .sh-strip > * { animation: sh-come linear both; animation-timeline: view(); animation-range: entry -10% cover 42%; }
+        .sh-stores .sh-icon, .sh-where .sh-icon { animation: sh-land linear both; animation-timeline: view(); animation-range: entry 0% cover 24%; }
+        /* Here every phone stands whole before the lower edge of the block is seen, so none looks cut. */
+        .sh-fan > :nth-child(n) { animation-name: sh-out; animation-range: entry 0% entry 96%; }
+        .sh-fan > .sh-device { animation-name: sh-come; }
+        .sh-fan > :nth-child(1) { --out: 190%; }
+        .sh-fan > :nth-child(2) { --out: 104%; }
+        .sh-fan > :nth-child(4) { --out: -104%; }
+        .sh-fan > :nth-child(5) { --out: -190%; }
+        @keyframes sh-out { from { transform: translateX(var(--out)) scale(.86); } to { transform: none; } }
+        @keyframes sh-come { from { transform: translateY(calc(var(--late, 0) * 90px + 60px)); } to { transform: none; } }
+        @keyframes sh-land { from { opacity: .25; scale: .6; } to { opacity: 1; scale: 1; } }
+      }
+      @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+        .sh-app-name, .sh-do h3 { animation: sh-open linear both; animation-timeline: view(); animation-range: entry 0% cover 34%; }
+        @keyframes sh-open { from { font-stretch: 50%; } }
+      }
+    }
+    /* The title opens once, when its letters have arrived. */
+    @media (prefers-reduced-motion: no-preference) {
+      html.js .sh-lines span { animation: sh-title 1.1s cubic-bezier(.2, .9, .2, 1) both paused; }
+      html.js.lettered .sh-lines span { animation-play-state: running; }
+      .sh-lines span + span { animation-delay: .07s; }
+      .sh-lines span + span + span { animation-delay: .14s; }
+      @keyframes sh-title { from { font-stretch: 50%; opacity: 0; } 30% { opacity: 1; } }
     }
 
     /* Titles that fit. The font size is a fixed share of the line, so the width of the letters
@@ -158,7 +455,23 @@
     .sh-plain { font-family: var(--title); font-weight: 740; font-stretch: 84%; font-size: clamp(44px, 9vw, 112px); line-height: .98; }
 
     /* The first block of a page. */
-    .sh-open { padding: 44px 0 48px; }
+    .sh-open { padding: 104px 0 48px; }
+    .sh-open:has(> .sh-strip) { overflow: clip; padding-bottom: 0; }
+    /* Screens side by side, cut by the lower edge of the block. */
+    .sh-strip { --pw: clamp(148px, 21vw, 290px); display: flex; justify-content: center; align-items: flex-start; gap: clamp(12px, 2.2vw, 30px); height: calc(var(--pw) * 1.52); margin-top: 48px; }
+    .sh-strip > :nth-child(even) { --late: 1; margin-top: calc(var(--pw) * .16); }
+    /* The phones of About stand whole on one line, the call in the middle and in front. The others come
+       out from behind it with the scroll. A small window has room for three. */
+    .sh-open:has(> .sh-fan) { padding-bottom: clamp(36px, 5vw, 72px); }
+    .sh-fan { --mid: calc((100vw - 2 * var(--inset) - 20px) / 2.02); align-items: flex-end; gap: 0; height: auto; }
+    .sh-fan > :nth-child(n) { --pw: calc(var(--mid) * .8); position: relative; z-index: 1; margin: 0 calc(var(--mid) * -.145); }
+    .sh-fan > .sh-device { --pw: var(--mid); z-index: 2; margin: 0; }
+    .sh-fan > :first-child, .sh-fan > :last-child { --pw: calc(var(--mid) * .64); z-index: 0; display: none; }
+    @media (min-width: 720px) {
+      .sh-fan { --mid: min(calc((100vw - 2 * (var(--inset) + var(--pad))) / 3.5), 300px); }
+      .sh-fan > :nth-child(n) { margin: 0 calc(var(--mid) * -.05); }
+      .sh-fan > :first-child, .sh-fan > :last-child { display: block; }
+    }
     .sh-intro { display: grid; gap: 28px; margin-top: 28px; }
     .sh-hello { font-weight: 700; }
     .sh-hello, .sh-lede { font-size: clamp(18px, calc(16.67px + .37vw), 22px); line-height: 1.48; }
@@ -172,17 +485,17 @@
     .sh-btn { background: var(--button); color: var(--on-button); }
     .sh-ghost { box-shadow: inset 0 0 0 2px var(--text); }
     .sh-btn:hover, .sh-ghost:hover { text-decoration: underline; text-decoration-thickness: 2px; }
-    .sh-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 20px 32px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
+    .sh-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 20px 32px; margin-top: 48px; }
     .sh-facts dt { font-size: 15px; }
     .sh-facts dd { font-weight: 650; line-height: 1.4; }
-    @media (min-width: 600px) { .sh-open { padding: 56px 0 64px; } }
+    @media (min-width: 600px) { .sh-open { padding: 112px 0 64px; } }
     @media (min-width: 900px) { .sh-intro { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 64px; } }
-    @media (min-width: 1024px) { .sh-open { padding: 80px 0 72px; } .sh-intro { margin-top: 40px; } }
+    @media (min-width: 1024px) { .sh-open { padding: 128px 0 72px; } .sh-intro { margin-top: 40px; } }
 
-    /* Sections on the paper. */
+    /* Sections on the paper. No line stands between two things anywhere: the size of a title, the space
+       and the real icons keep them apart. */
     .sh-section { padding: var(--gap) 0; }
-    .sh-section + .sh-section { padding-top: 0; }
-    .sh-section + .sh-section > .sh-wrap::before { content: ""; display: block; grid-column: 1 / -1; height: 1px; margin-bottom: var(--gap); background: var(--line); }
+    .sh-section + .sh-section { padding-top: calc(var(--gap) * .5); }
     .sh-side p { max-width: 420px; margin-top: 16px; color: var(--muted); }
     .sh-body { margin-top: 32px; }
     .sh-body p { max-width: 680px; }
@@ -194,34 +507,35 @@
     .sh-more { display: inline-flex; align-items: center; min-height: 48px; font-weight: 650; }
     @media (min-width: 1024px) {
       .sh-split { display: grid; grid-template-columns: minmax(0, 36fr) minmax(0, 64fr); column-gap: 64px; align-items: start; }
+      /* The title of a long list stays beside it. */
+      .sh-split .sh-side { position: sticky; top: 112px; }
       .sh-split .sh-body { margin-top: 6px; }
       .sh-full .sh-body { margin-top: 48px; }
     }
 
-    /* Lists: space and thin lines. */
-    .sh-rows li { padding: 20px 0; border-top: 1px solid var(--line); }
+    /* Lists. Each point has a dot in the colour of the page. */
+    .sh-rows, .sh-points { --dot: var(--top-end); }
+    [data-theme="dark"] .sh-rows, [data-theme="dark"] .sh-points { --dot: var(--top-glow); }
+    .sh-rows li, .sh-points li { position: relative; max-width: 660px; padding-left: 26px; }
+    .sh-rows li::before, .sh-points li::before { content: ""; position: absolute; top: .56em; left: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+    .sh-rows { font-size: clamp(18px, calc(17px + .25vw), 20px); }
+    .sh-rows li + li { margin-top: 22px; }
     .sh-rows p { margin-top: 8px; }
-    .sh-points { margin-top: 14px; padding-left: 1.15em; list-style: disc; }
-    .sh-points li { max-width: 680px; }
-    .sh-points li + li { margin-top: 8px; }
-    .sh-points li::marker { color: var(--accent); }
+    .sh-points { margin-top: 16px; }
+    .sh-points li + li { margin-top: 10px; }
     .sh-words { display: flex; flex-wrap: wrap; gap: 6px 32px; font-size: clamp(20px, calc(18px + .5vw), 25px); font-weight: 650; }
     .sh-words a { display: inline-flex; align-items: center; min-height: 48px; }
-    .sh-grid { display: grid; column-gap: 40px; }
-    .sh-grid li { padding: 24px 0 32px; border-top: 1px solid var(--line); }
-    .sh-grid h2 { font-family: var(--sans); font-weight: 700; font-stretch: normal; font-size: clamp(21px, calc(19.33px + .463vw), 26px); line-height: 1.22; letter-spacing: 0; }
-    .sh-grid p { margin-top: 10px; }
-    .sh-list { padding: 0 0 var(--gap); }
-    .sh-roles article { padding: 28px 0 36px; border-top: 1px solid var(--line); }
-    .sh-defs div { display: grid; gap: 4px 32px; padding: 18px 0; border-top: 1px solid var(--line); }
-    .sh-defs dt { font-weight: 650; }
+    /* What he does: the name large, then the words, then the apps where he did it. */
+    .sh-do { display: grid; gap: clamp(52px, 6.4vw, 88px); }
+    .sh-do h3 { font-family: var(--title); font-weight: 740; font-stretch: 92%; font-size: clamp(27px, calc(19px + 2.2vw), 50px); line-height: 1.04; letter-spacing: -.01em; }
+    .sh-do p { max-width: 560px; margin-top: 12px; font-size: clamp(17px, calc(16.4px + .2vw), 19px); line-height: 1.55; }
+    .sh-do .sh-where { margin-top: 18px; font-size: 16px; }
+    .sh-roles { display: grid; gap: clamp(44px, 5vw, 68px); }
+    .sh-defs { display: grid; gap: 22px; }
+    .sh-defs div { display: grid; gap: 2px 32px; }
+    .sh-defs dt { font-weight: 700; }
     .sh-defs dd { color: var(--muted); }
-    .sh-ways dt { align-self: center; }
-    .sh-ways dd { font-size: 19px; font-weight: 650; color: var(--text); }
-    .sh-ways a { display: inline-flex; align-items: center; min-height: 48px; margin-right: 20px; }
     @media (min-width: 600px) { .sh-defs div { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } }
-    @media (min-width: 700px) { .sh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (min-width: 1100px) { .sh-list .sh-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 48px; } }
 
     /* The store listings: white tiles, because each one is a link as a whole. */
     .sh-listings { display: grid; gap: 12px; }
@@ -241,12 +555,53 @@
 
     /* The projects: one block each, in the project's own colour. */
     .sh-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 32px; padding-bottom: 28px; }
-    .sh-app .sh-wrap { display: grid; gap: 24px; padding-top: 40px; padding-bottom: 36px; }
+    .sh-app { position: relative; overflow: clip; }
+    .sh-app .sh-wrap { display: grid; gap: 20px; padding-top: 36px; }
+    .sh-app-text { font-size: clamp(18px, calc(16.67px + .37vw), 22px); line-height: 1.48; }
     .sh-app-text p { max-width: 520px; }
-    .sh-app-text p + p { margin-top: 8px; }
+    .sh-app-text p + p { margin-top: 12px; }
     .sh-app-text .sh-fact { font-size: clamp(20px, calc(18px + .5vw), 25px); font-weight: 700; line-height: 1.3; }
-    @media (min-width: 600px) { .sh-app .sh-wrap { padding-top: 56px; padding-bottom: 48px; } }
-    @media (min-width: 1024px) { .sh-app .sh-wrap { grid-template-columns: minmax(0, 60fr) minmax(0, 40fr); column-gap: 64px; align-items: end; padding-top: 72px; padding-bottom: 64px; } }
+    .sh-app-text .sh-ghost { margin-top: 8px; font-size: 17px; }
+    /* The icons from Google Play, each with its installs. */
+    .sh-stores { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 18px; }
+    .sh-store { display: inline-grid; gap: 7px; font-size: 13px; font-weight: 600; line-height: 1.3; text-decoration: none; }
+    .sh-store .sh-icon { width: 60px; box-shadow: 0 8px 18px rgba(6, 24, 42, .2); transition: translate .3s cubic-bezier(.3, 1.5, .5, 1); }
+    a.sh-store:hover .sh-icon { translate: 0 -4px; }
+    /* Up to three phones behind one another. --f is the width of the one in front, and --tall how much
+       higher than wide a picture is. A short one stands lower, never in the air. */
+    .sh-phones { --f: calc((100vw - 2 * var(--inset) - 28px) / 1.5); --tall: 2.097; --low: max(0px, calc(100% - var(--f) * var(--tall) * .94)); position: relative; width: calc(var(--f) * 1.5); height: calc(var(--f) * 1.68); margin: 32px auto 0; }
+    .sh-phones:has(.sh-poster) { --tall: 1.739; }
+    .sh-phones > * { position: absolute; }
+    .sh-phones > :last-child { --pw: var(--f); right: 0; top: var(--low); }
+    .sh-phones > :nth-last-child(2) { --pw: calc(var(--f) * .86); --late: 1; left: 0; top: calc(var(--low) + var(--f) * .17); }
+    .sh-phones > :nth-last-child(3) { --pw: calc(var(--f) * .72); --late: 2; display: none; left: 0; top: calc(var(--low) + var(--f) * .34); }
+    @media (min-width: 600px) {
+      .sh-app .sh-wrap { padding-top: 56px; }
+      .sh-store .sh-icon { width: 72px; }
+      .sh-phones { --f: min(calc((100vw - 2 * var(--inset) - 72px) / 1.98), 340px); width: calc(var(--f) * 1.98); }
+      .sh-phones[data-count="2"] { width: calc(var(--f) * 1.55); }
+      .sh-phones > :nth-last-child(3) { display: block; }
+      .sh-phones[data-count="3"] > :nth-last-child(2) { left: calc(var(--f) * .431); }
+    }
+    @media (min-width: 1024px) {
+      .sh-app .sh-wrap { grid-template-rows: auto 1fr; box-sizing: border-box; min-height: clamp(620px, 80svh, 780px); padding-top: 72px; padding-bottom: 56px; }
+      .sh-app-title, .sh-app-text { width: 42.5%; }
+      .sh-app-text { display: flex; flex-direction: column; }
+      .sh-app-text .sh-fact { margin-top: auto; padding-top: 24px; }
+      .sh-phones { --f: min(23vw, 338px); position: absolute; top: 72px; right: max(var(--pad), calc((100% - 1320px) / 2)); bottom: 0; height: auto; margin: 0; }
+    }
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      .sh-phones > * { transition: translate .5s cubic-bezier(.2, .8, .2, 1); }
+      .sh-app:hover .sh-phones > :last-child { translate: 0 -14px; }
+      .sh-app:hover .sh-phones > :nth-last-child(2) { translate: -6px -8px; }
+      .sh-app:hover .sh-phones > :nth-last-child(3) { translate: -10px -3px; }
+    }
+    /* The projects where a service was done. */
+    .sh-chip { display: inline-flex; align-items: center; gap: 11px; min-height: 48px; font-weight: 650; line-height: 1.2; text-decoration: none; }
+    p:has(> .sh-chip) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+    .sh-chip:hover { text-decoration: underline; }
+    .sh-chip .sh-icon { width: 46px; box-shadow: 0 6px 14px rgba(6, 24, 42, .18); transition: translate .3s cubic-bezier(.3, 1.5, .5, 1); }
+    .sh-chip:hover .sh-icon { translate: 0 -3px; }
 
     /* The projects before and after a case study. */
     .sh-pair { display: grid; gap: var(--inset); margin-bottom: var(--inset); }
@@ -261,59 +616,82 @@
     .sh-cta p + p { margin-top: 10px; }
     .sh-links { display: grid; gap: 32px; padding-top: 48px; padding-bottom: 40px; }
     .sh-cta + .sh-links { padding-top: 0; }
-    .sh-cta + .sh-links::before { content: ""; grid-column: 1 / -1; height: 1px; background: var(--line); }
     .sh-links p { max-width: 340px; }
     .sh-links nav a { display: flex; align-items: center; min-height: 48px; text-decoration: none; }
     .sh-links nav a:hover { text-decoration: underline; }
     .sh-name { font-weight: 700; font-size: 22px; line-height: 1.3; margin-bottom: 6px; }
     .sh-label { font-weight: 650; font-size: 15px; }
+    .sh-made { grid-column: 1 / -1; font-size: 15px; font-weight: 600; }
+    .sh-made svg { width: 15px; margin: 0 1px; vertical-align: -2px; fill: #FF5277; }
+    .sh-made p { max-width: none; margin-top: 6px; font-weight: 400; }
+    .sh-made a { display: inline-flex; align-items: center; min-height: 48px; font-weight: 400; text-underline-offset: 3px; }
+    /* The last line of the page ends over the bar at the bottom of a phone, never behind it. */
+    @media (max-width: 719.98px) and (min-height: 520px), (max-width: 559.98px) { .sh-links { padding-bottom: calc(max(10px, env(safe-area-inset-bottom) - 6px) + 62px + 24px); } }
     @media (min-width: 760px) { .sh-links { grid-template-columns: 5fr 3fr 3fr; } }
     @media (min-width: 1024px) { .sh-cta { padding: 88px 0 72px; } .sh-links { padding-top: 72px; padding-bottom: 56px; } }
 
-    /* The app loads into #app, invisible and not clickable until its first frame. */
-    /* The shell and the app do not have the same layout (the app has the phones), so the loader
-       covers the shell and the app fades in over the loader. */
-    #app { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; opacity: 0; pointer-events: none; transition: opacity .16s ease; }
-    html.app-ready #app { opacity: 1; pointer-events: auto; }
-    html.app-ready, html.app-ready body { overflow: hidden; height: 100%; }
-
-    /* The loader. It covers the plain page from the first paint until the app is ready, so the visitor
-       never watches the plain page turn into the app. It shows only when scripts are on (the head script
-       adds .js), and it steps aside if the app fails or is very slow (.app-failed), so the plain page
-       always stays reachable. It is only the name and a thin line with a short bar that slides along
-       it. Both come after a short moment, and at once in their full colour: with a slow fade the app
-       was there before the fade had ended, so the name was only ever seen faint and grey.
-       They stand on the block the page starts with, in the same place and colour as in the app, so
-       nothing jumps when the app fades in. A page that starts on paper has a loader of plain paper.
-       Hidden from screen readers, which read the plain page. */
-    #loader { display: none; }
-    html.js #loader { display: grid; box-sizing: border-box; padding: var(--inset); position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; background: var(--bg); }
-    html.shell-hidden #loader, html.app-failed #loader { display: none; }
-    #loader .block { display: grid; align-content: center; justify-items: center; gap: 20px; border-radius: var(--corner); background: linear-gradient(to bottom right, var(--top, var(--bg)), var(--top-end, var(--bg))); color: var(--top-words, var(--text)); }
-    /* The light has the same reach as in the app: 1.15 times the shorter side of the block. */
-    [data-theme="dark"] #loader .block { background: radial-gradient(circle calc(1.15 * (min(100vw, 100vh) - 2 * var(--inset))) at 75% 95%, var(--top-glow, var(--bg)), var(--top-dusk, var(--bg)) 42%, var(--top-night, var(--bg))); box-shadow: inset 0 0 0 1px var(--top-edge, transparent); color: #FFFFFF; }
-    #loader .name { font-family: var(--title); font-weight: 740; font-stretch: 112%; font-size: 26px; line-height: 1.2; letter-spacing: -.017em; animation: loader-in .1s ease-out .1s both; }
-    #loader .line { position: relative; width: 112px; height: 3px; border-radius: 2px; overflow: hidden; animation: loader-in .1s ease-out .1s both; }
-    #loader .line::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: currentColor; opacity: .2; }
-    #loader .line::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: 2px; background: currentColor; animation: loader-slide 1.3s cubic-bezier(.65, 0, .35, 1) infinite; }
-    @keyframes loader-in { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes loader-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-    /* With reduced motion the bar stands still and fills the line. */
-    @media (prefers-reduced-motion: reduce) { #loader .line::after { width: 100%; animation: none; opacity: .5; } }
-    /* Clipped, never display:none, so the text stays in the page. Hidden from tools by aria-hidden and inert. */
-    html.shell-hidden #shell { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    @media (prefers-reduced-motion: reduce) { #app, .sh-listings li { transition: none; } .sh-listings li:hover { transform: none; } }
+    /* The form of Contact, on one page. The brief beside it fills itself (web/brief.js). */
+    html:not(.js) .sh-scripted, html.js .sh-unscripted { display: none; }
+    .sh-form { display: grid; gap: 64px; }
+    .sh-asks { display: grid; gap: clamp(48px, 5.4vw, 76px); min-width: 0; }
+    .sh-ask { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .sh-ask legend { padding: 0; }
+    .sh-ask h2 { font-stretch: 92%; font-size: clamp(27px, calc(19px + 2.2vw), 46px); line-height: 1.06; }
+    .sh-ask-name { display: block; font-weight: 700; font-size: 18px; line-height: 1.35; }
+    .sh-help { margin-top: 8px; color: var(--muted); }
+    .sh-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+    .sh-pill { position: relative; display: inline-flex; align-items: center; gap: 11px; box-sizing: border-box; min-height: 54px; padding: 8px 22px 8px 17px; border-radius: 27px; background: var(--surface); box-shadow: 0 6px 18px rgba(6, 24, 42, .09); font-weight: 620; line-height: 1.25; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .2s, color .2s, scale .3s cubic-bezier(.3, 1.5, .5, 1); }
+    .sh-pill:active { scale: .96; }
+    .sh-pill input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    /* Round when only one can be picked, square when several can. */
+    .sh-pill i { position: relative; flex: none; width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 55%, transparent); transition: background-color .2s; }
+    .sh-pill input[type="radio"] + i { border-radius: 50%; }
+    .sh-pill i::after { content: ""; position: absolute; top: 4px; left: 7.5px; width: 5px; height: 9px; border: solid #54C5F8; border-width: 0 2.6px 2.6px 0; rotate: 45deg; scale: 0; transition: scale .3s cubic-bezier(.3, 1.6, .5, 1); }
+    .sh-pill:has(:checked) { background: #54C5F8; color: #06182A; }
+    .sh-pill :checked + i { background: #06182A; box-shadow: none; }
+    .sh-pill :checked + i::after { scale: 1; }
+    .sh-pill:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+    @media (hover: hover) { .sh-pill:not(:has(:checked)):hover { background: color-mix(in srgb, #54C5F8 24%, var(--surface)); } }
+    .sh-field { display: block; box-sizing: border-box; width: 100%; min-height: 58px; margin-top: 12px; padding: 15px 20px; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); font: 500 17px/1.6 var(--sans); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 52%, transparent); -webkit-appearance: none; appearance: none; transition: box-shadow .2s; }
+    textarea.sh-field { min-height: 168px; margin-top: 22px; resize: vertical; }
+    .sh-field:focus { outline: none; box-shadow: inset 0 0 0 3px var(--accent); }
+    .sh-two { display: grid; gap: 32px; align-items: end; }
+    .sh-ask .sh-count { min-height: 1.5em; margin-top: 8px; font-size: 15px; line-height: 1.5; text-align: right; color: var(--faint); }
+    .sh-wrong { color: #B3133A; font-weight: 650; }
+    [data-theme="dark"] .sh-wrong { color: #FF9DB0; }
+    .sh-wrong:not(:empty) { margin-top: 12px; }
+    .sh-field[aria-invalid] { box-shadow: inset 0 0 0 2.5px #B3133A; }
+    [data-theme="dark"] .sh-field[aria-invalid] { box-shadow: inset 0 0 0 2.5px #FF9DB0; }
+    .sh-sheet { box-sizing: border-box; padding: 30px 26px 28px; border-radius: 34px; background: linear-gradient(to bottom right, #01579B, #014478); color: var(--text); }
+    [data-theme="dark"] .sh-sheet { background: radial-gradient(circle 520px at 80% 100%, #1664A2, #0F3A5D 42%, #0D1F2E); }
+    .sh-sheet h2 { font-stretch: 92%; font-size: 34px; }
+    .sh-sheet dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin-top: 22px; }
+    .sh-sheet dl > :first-child, .sh-sheet dl > :last-child { grid-column: 1 / -1; }
+    .sh-sheet dt { font-size: 14px; line-height: 1.4; }
+    .sh-sheet dd { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 18px; font-weight: 700; line-height: 1.35; }
+    .sh-sheet dd.blank { font-weight: 450; opacity: .8; }
+    .sh-send { display: grid; gap: 10px; margin-top: 26px; }
+    .sh-send + p, .sh-long { margin-top: 14px; font-size: 15px; line-height: 1.5; }
+    .sh-long { font-weight: 700; }
+    .sh-copy { min-height: 48px; padding: 0 14px; border: 0; background: none; color: inherit; font: 650 17px/1.2 var(--sans); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
+    .sh-copy:hover { text-decoration-thickness: 2px; }
+    .sh-btn:focus-visible, .sh-copy:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 28px; }
+    .sh-way { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; font-family: var(--title); font-weight: 740; font-stretch: 88%; font-size: clamp(22px, 5.4vw, 60px); line-height: 1.1; }
+    .sh-body .sh-way { max-width: none; }
+    .sh-body .sh-way + .sh-way { margin-top: clamp(14px, 2vw, 26px); }
+    .sh-way a { text-decoration: none; }
+    .sh-way + .sh-words { margin-top: 36px; }
+    @media (min-width: 700px) { .sh-two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } }
+    @media (min-width: 1024px) {
+      .sh-form { grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); column-gap: 72px; align-items: start; }
+      .sh-sheet { padding: 32px 32px 30px; }
+    }
+    @media (min-width: 1024px) and (min-height: 730px) { .sh-sheet { position: sticky; top: 96px; } }
+    @media (prefers-reduced-motion: reduce) { .sh-listings li, .sh-pill, .sh-pill i, .sh-pill i::after { transition: none; } .sh-listings li:hover { transform: none; } }
   </style>
 </head>
 <body>
 <!--SHELL-->
-<div id="loader" aria-hidden="true">
-  <div class="block">
-    <div class="name">Sajon Shrestha</div>
-    <div class="line"></div>
-  </div>
-</div>
-<div id="app"></div>
-<script src="flutter_bootstrap.js" async></script>
+<script src="site.js" defer></script>
 </body>
 </html>

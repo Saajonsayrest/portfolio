@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sajon_portfolio/design/theme.dart';
 import 'package:sajon_portfolio/design/tokens.dart';
-import 'package:sajon_portfolio/platform/dom.dart';
 import 'package:sajon_portfolio/widgets/accordion.dart';
 import 'package:sajon_portfolio/widgets/buttons.dart';
 import 'package:sajon_portfolio/widgets/pressable.dart';
@@ -132,30 +131,33 @@ void main() {
       ),
     );
 
-    double opacityOfReveal(WidgetTester tester) => tester
-        .widget<Opacity>(
+    /// How far under its place the child is drawn.
+    double under(WidgetTester tester) => tester
+        .widget<Transform>(
           find.descendant(
             of: find.byType(Reveal),
-            matching: find.byType(Opacity),
+            matching: find.byType(Transform),
           ),
         )
-        .opacity;
+        .transform
+        .getTranslation()
+        .y;
 
     testWidgets(
-      'stays hidden below the fold, then appears when scrolled into view, once',
+      'waits a little lower, then comes into place when scrolled into view, once',
       (tester) async {
         await tester.pumpWidget(
           scroller(child: const Reveal(child: Text('Hello'))),
         );
         await tester.pumpAndSettle();
-        expect(opacityOfReveal(tester), 0);
+        expect(under(tester), Reveal.lift);
 
         await tester.drag(
           find.byType(SingleChildScrollView),
           const Offset(0, -2000),
         );
         await tester.pumpAndSettle();
-        expect(opacityOfReveal(tester), 1);
+        expect(under(tester), 0);
 
         // Scrolling away does not hide it again.
         await tester.drag(
@@ -163,7 +165,7 @@ void main() {
           const Offset(0, 2000),
         );
         await tester.pumpAndSettle();
-        expect(opacityOfReveal(tester), 1);
+        expect(under(tester), 0);
       },
     );
 
@@ -178,12 +180,12 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
-      expect(opacityOfReveal(tester), 0);
+      expect(under(tester), Reveal.lift);
       await tester.pumpAndSettle();
-      expect(opacityOfReveal(tester), 1);
+      expect(under(tester), 0);
     });
 
-    testWidgets('reduced motion fades without lifting', (tester) async {
+    testWidgets('with reduced motion nothing is lifted', (tester) async {
       await tester.pumpWidget(
         host(const Reveal(child: Text('Hello')), reducedMotion: true),
       );
@@ -212,50 +214,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(opacityOfReveal(tester), 1);
-    });
-
-    group('while the static page covers the app', () {
-      setUp(() => debugSetShellCovers(covers: true));
-      tearDown(() => debugSetShellCovers(covers: false));
-
-      testWidgets('what is in view shows at once, even with a delay', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          host(
-            const Reveal(
-              delay: Duration(milliseconds: 120),
-              child: Text('Hello'),
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 1));
-        expect(opacityOfReveal(tester), 1);
-      });
-
-      testWidgets('what is below the fold keeps its fade for later', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          scroller(child: const Reveal(child: Text('Hello'))),
-        );
-        await tester.pumpAndSettle();
-        expect(opacityOfReveal(tester), 0);
-
-        // The app is shown now, so the fade plays when the visitor gets there.
-        debugSetShellCovers(covers: false);
-        await tester.drag(
-          find.byType(SingleChildScrollView),
-          const Offset(0, -2000),
-        );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(opacityOfReveal(tester), inExclusiveRange(0, 1));
-        await tester.pumpAndSettle();
-        expect(opacityOfReveal(tester), 1);
-      });
+      expect(under(tester), 0);
     });
   });
 }

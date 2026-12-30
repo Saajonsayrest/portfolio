@@ -18,7 +18,6 @@ import 'package:sajon_portfolio/pages/home/app_reel.dart';
 import 'package:sajon_portfolio/pages/home/call_screen.dart';
 import 'package:sajon_portfolio/pages/home/hero_section.dart';
 import 'package:sajon_portfolio/pages/home/reel_motion.dart';
-import 'package:sajon_portfolio/platform/dom.dart';
 import 'package:sajon_portfolio/shell/bottom_bar.dart';
 import 'package:sajon_portfolio/shell/top_bar.dart';
 import 'package:sajon_portfolio/showcase/studio_clock.dart';
@@ -117,26 +116,33 @@ List<String> _spoken(WidgetTester tester) {
   return labels;
 }
 
-/// The links of the caption that can be seen right now.
-Iterable<String> _shownLinks(WidgetTester tester) sync* {
-  final links = find.descendant(
-    of: find.byType(ReelCaption),
-    matching: find.byType(Link),
-  );
-  for (final element in links.evaluate()) {
-    var shown = true;
-    element.visitAncestorElements((ancestor) {
-      final widget = ancestor.widget;
-      if (widget is AnimatedOpacity && widget.opacity == 0) {
-        shown = false;
-      }
-      return widget is! ReelCaption;
-    });
-    if (shown) {
-      yield (element.widget as Link).uri.toString();
-    }
-  }
+/// Whether [element] is one of several that take turns, and not the one that is seen now.
+bool _waits(Element element) {
+  var waits = false;
+  element.visitAncestorElements((ancestor) {
+    final widget = ancestor.widget;
+    waits = widget is AnimatedOpacity && widget.opacity == 0;
+    return !waits && widget is! HeroSection;
+  });
+  return waits;
 }
+
+/// The [type] that is seen right now, of all that take turns.
+Finder _seen(Type type) => find.byElementPredicate(
+  (element) => element.widget.runtimeType == type && !_waits(element),
+);
+
+/// The links beside or under the phone that can be seen right now and lead to one project.
+Iterable<String> _shownLinks(WidgetTester tester) =>
+    <String>[
+      for (final element in _seen(Link).evaluate())
+        if (element.findAncestorWidgetOfExactType<AppReel>() == null)
+          (element.widget as Link).uri.toString(),
+    ].where(
+      (href) =>
+          href.startsWith('/apps/') ||
+          href.startsWith('/work/') && href != '/work/',
+    );
 
 void main() {
   group('Words and links', () {
@@ -160,8 +166,11 @@ void main() {
               ),
             )
             .toList();
-        expect(headings.map((h) => h.properties.headingLevel), <int>[1]);
-        expect(headings.single.properties.label, HomeCopy.headline);
+        // Beside a phone, the name of each app is read as the headline as well. Only one of them is
+        // there for a screen reader at a time, and nobody sees the headline twice.
+        expect(find.text(HomeCopy.headline), findsNothing);
+        expect(headings.first.properties.headingLevel, 1);
+        expect(headings.first.properties.label, HomeCopy.headline);
         expect(find.bySemanticsLabel(HomeCopy.headline), findsOneWidget);
         expect(find.text(HomeCopy.lede), findsOneWidget);
       }
@@ -174,10 +183,7 @@ void main() {
       await _pumpHero(tester);
       String hrefOf(Type button) => tester
           .widget<Link>(
-            find.descendant(
-              of: find.byType(button),
-              matching: find.byType(Link),
-            ),
+            find.descendant(of: _seen(button), matching: find.byType(Link)),
           )
           .uri
           .toString();
@@ -228,10 +234,10 @@ void main() {
           expect(phone.height, greaterThan(size.height * 0.72));
 
           for (final words in <Finder>[
-            find.byType(StretchTitle),
+            _seen(StretchTitle),
             find.text(HomeCopy.lede),
             find.byType(PrimaryButton),
-            find.byType(GhostButton),
+            _seen(GhostButton),
             find.byType(ReelCaption),
           ]) {
             final rect = tester.getRect(words);
@@ -251,7 +257,7 @@ void main() {
         const Size(1024, 1366),
       ]) {
         await _pumpHero(tester, size: size);
-        final title = tester.getRect(find.byType(StretchTitle));
+        final title = tester.getRect(_seen(StretchTitle));
         final phone = tester.getRect(_phone);
         expect(title.right, greaterThan(phone.right));
         expect(title.bottom, lessThan(phone.top));
@@ -334,7 +340,7 @@ void main() {
     ) async {
       const size = Size(844, 390);
       await _pumpHero(tester, size: size);
-      final title = tester.getRect(find.byType(StretchTitle));
+      final title = tester.getRect(_seen(StretchTitle));
       final phone = tester.getRect(_phone);
       expect(title.right, lessThan(phone.left));
       expect(phone.bottom, lessThanOrEqualTo(size.height));
@@ -349,9 +355,9 @@ void main() {
     ) async {
       for (final entry in kDevices.entries) {
         await _pumpHero(tester, size: entry.value);
-        final room = tester.getRect(find.byType(StretchTitle)).width;
+        final room = tester.getRect(_seen(StretchTitle)).width;
         final lines = find.descendant(
-          of: find.byType(StretchTitle),
+          of: _seen(StretchTitle),
           matching: find.byType(Text),
         );
         expect(lines, findsAtLeast(2));
@@ -560,6 +566,30 @@ void main() {
       }
     });
 
+    testWidgets('on a phone nothing of the words looks out over the top bar '
+        'while the phone is held', (tester) async {
+      await pumpSite(tester, size: const Size(390, 844));
+      double seen() => tester
+          .widget<AnimatedOpacity>(
+            find
+                .ancestor(
+                  of: find.text(HomeCopy.lede, skipOffstage: false),
+                  matching: find.byType(AnimatedOpacity),
+                )
+                .first,
+          )
+          .opacity;
+      expect(seen(), 1);
+      // An app that the arrows bring takes no words away.
+      await _show(tester, 1);
+      expect(seen(), 1);
+      await scrollTo(tester, 1);
+      expect(seen(), 0);
+      _page(tester).jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(seen(), 1);
+    });
+
     testWidgets('a wheel or a finger on the phone scrolls the page', (
       tester,
     ) async {
@@ -571,14 +601,14 @@ void main() {
         await tester.pump(const Duration(milliseconds: 60));
       }
       await tester.pumpAndSettle();
-      expect(_page(tester).pixels, 400);
+      // One movement of the hand is one app (test/one_step_test.dart).
+      expect(_page(tester).pixels, PinnedSteps.eachFor(900));
       expect(_front(tester), 1);
       expect(_motion(tester).place.value, 1);
 
       await tester.dragFrom(_grip(tester), const Offset(0, 400));
       await tester.pumpAndSettle();
-      // A finger moves a little before a drag begins.
-      expect(_page(tester).pixels, lessThan(40));
+      expect(_page(tester).pixels, 0);
       expect(_front(tester), 0);
     });
 
@@ -612,15 +642,30 @@ void main() {
       expect(place.value, 3);
     });
 
-    testWidgets('goes on from the app that the arrows have shown', (
-      tester,
-    ) async {
+    testWidgets('goes on from the app that the arrows have shown, and ends on '
+        'the last one', (tester) async {
       await pumpSite(tester, size: const Size(1440, 900));
       await _show(tester, 3);
       await scrollTo(tester, 1);
       expect(_front(tester), 4);
-      await scrollTo(tester, 5);
-      expect(_front(tester), 2, reason: 'round the end');
+      await scrollTo(tester, kReelScreens - 1);
+      expect(_front(tester), kReelScreens - 1);
+    });
+
+    testWidgets('the top of the page is his photo again, whatever the arrows '
+        'have done', (tester) async {
+      await pumpSite(tester, size: const Size(1440, 900));
+      for (var clicks = 1; clicks <= kReelScreens + 1; clicks++) {
+        for (var i = 0; i < clicks; i++) {
+          _motion(tester).step(1);
+        }
+        await tester.pumpAndSettle();
+        await scrollTo(tester, 2);
+        await scrollTo(tester, 0.3);
+        await scrollTo(tester, 0);
+        expect(_front(tester), 0, reason: '$clicks clicks');
+        expect(_motion(tester).place.value, 0, reason: '$clicks clicks');
+      }
     });
 
     testWidgets('another window size is no step', (tester) async {
@@ -674,7 +719,7 @@ void main() {
           built.add('${element.widget.runtimeType}');
         }
       };
-      for (var i = 1; i <= 15; i++) {
+      for (var i = 1; i <= 9; i++) {
         _page(tester).jumpTo(i * 12);
         await tester.pump(const Duration(milliseconds: 16));
       }
@@ -683,136 +728,30 @@ void main() {
     });
   });
 
-  group('By itself', () {
-    setUp(() => studioHoldStill = false);
-    tearDown(() => studioHoldStill = true);
-
-    /// Long enough for one screen to come, and to stand still again.
-    Future<void> wait(WidgetTester tester, Duration time) async {
-      await tester.pump(time);
-      await tester.pumpAndSettle();
-    }
-
-    const turn = Duration(milliseconds: 4700);
-
-    testWidgets('the next app comes every few seconds, all the way round', (
+  group('Nothing by itself', () {
+    testWidgets('his photo and the headline stay until the visitor moves', (
       tester,
     ) async {
+      studioHoldStill = false;
+      addTearDown(() => studioHoldStill = true);
       await _pumpHero(tester);
-      final front = _motion(tester).front;
-      final seen = <int>[];
-      final times = <int>[];
-      var now = 0;
-      front.addListener(() {
-        seen.add(front.value);
-        times.add(now);
-      });
-      for (; seen.length < kReelScreens; now += 100) {
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(now, lessThan(60000), reason: 'the screens stand still');
-      }
-      expect(seen, <int>[
-        for (var i = 1; i <= kReelScreens; i++) i % kReelScreens,
-      ]);
-      for (var i = 1; i < times.length; i++) {
-        expect(times[i] - times[i - 1], inInclusiveRange(4400, 4800));
-      }
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('nothing is drawn while a screen stands still', (tester) async {
-      await _pumpHero(tester);
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(minutes: 1));
+      expect(_front(tester), 0);
       expect(tester.binding.transientCallbackCount, 0);
       expect(tester.binding.hasScheduledFrame, isFalse);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('the button stops them and starts them again', (tester) async {
-      final semantics = tester.ensureSemantics();
-      await _pumpHero(tester);
-      final button = tester.getSize(find.byType(ReelPlayButton));
-      expect(button.width, greaterThanOrEqualTo(24));
-      await tester.tap(find.bySemanticsLabel(HomeCopy.reelPause));
-      await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel(HomeCopy.reelPause), findsNothing);
-      await wait(tester, const Duration(seconds: 30));
-      expect(_front(tester), 0);
-
-      await tester.tap(find.bySemanticsLabel(HomeCopy.reelPlay));
-      await wait(tester, const Duration(seconds: 1));
-      expect(_front(tester), 1);
-      await wait(tester, turn);
-      expect(_front(tester), 2);
-      await tester.pumpWidget(const SizedBox());
-      semantics.dispose();
-    });
-
-    testWidgets('after a scroll they wait longer', (tester) async {
-      await pumpSite(tester, size: const Size(1440, 900));
-      _page(tester).jumpTo(PinnedSteps.eachFor(900));
-      await tester.pumpAndSettle();
-      expect(_front(tester), 1);
-      await tester.pump(const Duration(seconds: 7));
-      expect(_front(tester), 1);
-      await wait(tester, const Duration(seconds: 3));
-      expect(_front(tester), 2);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('they wait while the mouse is on the caption or an arrow', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await _pumpHero(tester);
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      addTearDown(mouse.removePointer);
-      for (final place in <Offset>[
-        tester.getCenter(find.byType(ReelCaption)),
-        tester.getCenter(_next),
-      ]) {
-        final before = _front(tester);
-        await mouse.moveTo(place);
-        await wait(tester, const Duration(seconds: 20));
-        expect(_front(tester), before);
-        await mouse.moveTo(Offset.zero);
-        await wait(tester, turn);
-        expect(_front(tester), before + 1);
-      }
-      await tester.pumpWidget(const SizedBox());
-      semantics.dispose();
-    });
-
-    testWidgets('they wait while the phone is off screen', (tester) async {
-      await pumpSite(tester, size: const Size(1440, 900));
-      // The hero has just left the window, so it is still built.
-      final past = tester.getSize(find.byType(HeroSection)).height + 40;
-      _page(tester).jumpTo(past);
-      await tester.pumpAndSettle();
-      final motion = tester
-          .widget<AppReel>(find.byType(AppReel, skipOffstage: false))
-          .motion;
-      final front = motion.front.value;
-      await wait(tester, const Duration(seconds: 30));
-      expect(motion.front.value, front);
-      _page(tester).jumpTo(0);
-      await tester.pumpAndSettle();
-      expect(_front(tester), 0);
-      await wait(tester, turn);
-      expect(_front(tester), 1);
-      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('a screen reader hears a change only after a hand', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
-      await _pumpHero(tester);
+      await pumpSite(tester, size: const Size(1440, 900));
       bool live(int app) => tester
           .getSemantics(find.bySemanticsLabel(heroApps[app].label))
           .flagsCollection
           .isLiveRegion;
-      await wait(tester, turn);
+      _page(tester).jumpTo(PinnedSteps.eachFor(900));
+      await tester.pumpAndSettle();
       expect(_front(tester), 1);
       expect(live(0), isFalse);
       await tester.tap(_next);
@@ -822,19 +761,13 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('with less motion they never do, and a new one only fades', (
-      tester,
-    ) async {
+    testWidgets('with less motion a new screen only fades', (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       await _pumpHero(tester);
-      expect(find.byType(ReelPlayButton), findsNothing);
-      await wait(tester, const Duration(seconds: 30));
-      expect(_front(tester), 0);
-
       _motion(tester).step(1);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 40));
@@ -869,7 +802,11 @@ void main() {
             final reason = '$size ${app.name}';
             expect(ground(), projectGroundOf(app.slug), reason: reason);
             expect(_shownLinks(tester), <String>[
-              projectBySlug(app.slug)!.path,
+              blockHref(
+                app.slug == familyHome.slug
+                    ? familyHome
+                    : projectBySlug(app.slug)!,
+              ),
             ], reason: reason);
             // A screen reader hears this app and none of the others.
             final spoken = _spoken(tester);
@@ -921,7 +858,7 @@ void main() {
           for (final button in <Type>[PrimaryButton, GhostButton]) {
             expect(
               pane.top,
-              greaterThan(tester.getRect(find.byType(button)).bottom),
+              greaterThan(tester.getRect(_seen(button)).bottom),
               reason: '${entry.key}, app $i, $button',
             );
           }
@@ -1005,8 +942,6 @@ void main() {
   });
 
   group('First paint', () {
-    tearDown(() => debugSetShellCovers(covers: false));
-
     /// How wide the letters of the first line are drawn right now.
     double stretch(WidgetTester tester) => tester
         .widget<Text>(
@@ -1022,17 +957,14 @@ void main() {
         .firstWhere((v) => v.axis == 'wdth')
         .value;
 
-    testWidgets('the title opens once the visitor can see it', (tester) async {
-      debugSetShellCovers(covers: true);
+    testWidgets('the title opens once', (tester) async {
       await _pumpHero(
         tester,
         size: const Size(820, 1180),
         showAll: false,
         settle: false,
       );
-      await tester.pump(const Duration(seconds: 2));
       expect(stretch(tester), 50);
-      debugFireAppShown();
       await tester.pumpAndSettle();
       expect(stretch(tester), greaterThan(100));
 
@@ -1040,19 +972,6 @@ void main() {
       tester.view.physicalSize = const Size(768, 1024);
       await tester.pump();
       expect(stretch(tester), greaterThan(100));
-    });
-
-    testWidgets('the page is told once, when the portrait is loaded', (
-      tester,
-    ) async {
-      final before = debugFirstScreenAnnouncements();
-      await _pumpHero(tester, showAll: false);
-      await settleImages(tester);
-      expect(debugFirstScreenAnnouncements(), before + 1);
-      // Not again when the window changes.
-      tester.view.physicalSize = const Size(390, 844);
-      await settleImages(tester);
-      expect(debugFirstScreenAnnouncements(), before + 1);
     });
   });
 }

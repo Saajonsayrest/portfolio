@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import 'breakpoints.dart';
@@ -181,7 +182,11 @@ class _BlendedColours extends ImplicitlyAnimatedWidget {
   final SiteColors colours;
   final Widget child;
 
-  static const int _steps = 10;
+  /// Fewer on a touch screen: a phone has the least time for it, and the finger is moving the page.
+  static int get _steps => switch (defaultTargetPlatform) {
+    TargetPlatform.android || TargetPlatform.iOS => 4,
+    _ => 8,
+  };
 
   @override
   AnimatedWidgetBaseState<_BlendedColours> createState() =>
@@ -205,9 +210,8 @@ class _BlendedColoursState extends AnimatedWidgetBaseState<_BlendedColours> {
 
   @override
   Widget build(BuildContext context) {
-    final step =
-        (animation.value * _BlendedColours._steps).round() /
-        _BlendedColours._steps;
+    final steps = _BlendedColours._steps;
+    final step = (animation.value * steps).round() / steps;
     final colours = _colours!.transform(step);
     final around = Theme.of(context);
     // The same object as before says that nothing below has to be built.

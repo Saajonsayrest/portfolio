@@ -13,6 +13,7 @@ import '../../widgets/heading.dart';
 import '../../widgets/reveal.dart';
 import '../../widgets/text_link.dart';
 import 'about_header.dart';
+import 'gift.dart';
 import 'reading.dart';
 
 /// `/about/`: who I am, the four roles, the skills, the degree, the research questions and the
@@ -31,7 +32,8 @@ class AboutPage extends StatelessWidget {
         const _EducationPart(),
         const _Research(),
         const _LanguagesAndLinks(),
-        SizedBox(height: context.layout.sectionPadding),
+        SizedBox(height: context.layout.sectionPadding * 0.6),
+        const Gift(),
       ],
     );
   }
@@ -78,7 +80,6 @@ class _Summary extends StatelessWidget {
           ),
           SizedBox(height: layout.isCompact ? 28 : (layout.isMedium ? 40 : 56)),
           ReadingRow(
-            line: false,
             space: 0,
             stackedGap: 20,
             lead: paragraph(summary[1]),
@@ -300,7 +301,6 @@ class _Research extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           ReadingRow(
-            line: false,
             space: 0,
             stackedGap: 20,
             lead: title,
@@ -411,7 +411,7 @@ class _LanguagesAndLinks extends StatelessWidget {
   }
 }
 
-/// A title and a few short rows, with a thin line between two rows.
+/// A title and a few short rows.
 class _ShortList extends StatelessWidget {
   const _ShortList({required this.title, required this.rows});
 
@@ -421,22 +421,16 @@ class _ShortList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ReadingRow(
-      line: false,
       space: 0,
       stackedGap: 8,
       lead: PartTitle(title),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          for (final (i, row) in rows.indexed)
+          for (final row in rows)
             Container(
-              constraints: const BoxConstraints(minHeight: 60),
+              constraints: const BoxConstraints(minHeight: 52),
               alignment: Alignment.centerLeft,
-              decoration: BoxDecoration(
-                border: i == 0
-                    ? null
-                    : Border(top: BorderSide(color: context.colors.line)),
-              ),
               child: row,
             ),
         ],

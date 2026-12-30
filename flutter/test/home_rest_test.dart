@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sajon_portfolio/content/copy.dart';
 import 'package:sajon_portfolio/content/profile.dart';
+import 'package:sajon_portfolio/widgets/app_chip.dart';
 import 'package:sajon_portfolio/content/routes.dart';
 import 'package:sajon_portfolio/content/site.dart';
 import 'package:sajon_portfolio/content/voice_rules.dart';
@@ -19,6 +20,7 @@ import 'package:sajon_portfolio/pages/home/services_section.dart';
 import 'package:sajon_portfolio/pages/shared/cta_band.dart';
 import 'package:sajon_portfolio/pages/shared/faq_block.dart';
 import 'package:sajon_portfolio/pages/shared/process_block.dart';
+import 'package:sajon_portfolio/pages/shared/ringing.dart';
 import 'package:sajon_portfolio/shell/footer.dart';
 import 'package:sajon_portfolio/shell/page_scaffold.dart';
 import 'package:sajon_portfolio/showcase/xray.dart';
@@ -139,29 +141,13 @@ void main() {
       await _pump(tester, tall: true);
       for (final service in services) {
         expect(_links(tester, _row(service)), <String>[
-          for (final slug in service.proof) '/work/$slug/',
+          for (final id in service.apps) namedApp(id).href,
         ], reason: service.id);
-        final icons = tester
-            .widgetList<ProjectIcon>(
-              find.descendant(
-                of: _row(service),
-                matching: find.byType(ProjectIcon),
-              ),
-            )
-            .toList();
-        expect(
-          icons.map((icon) => icon.project.slug),
-          service.proof,
-          reason: service.id,
-        );
-        for (final icon in icons) {
-          // A real launcher icon, never the letter that stands in for a missing one.
-          expect(icon.project.icon, isNotNull);
-          final card = HomeCopy.cards[icon.project.slug];
+        for (final id in service.apps) {
           expect(
             find.descendant(
               of: _row(service),
-              matching: find.text(card?.name ?? icon.project.name),
+              matching: find.text(namedApp(id).name),
             ),
             findsOneWidget,
           );
@@ -192,34 +178,29 @@ void main() {
       }
     });
 
-    testWidgets('three columns on a laptop, two on a tablet, one on a phone', (
+    testWidgets('two columns on a laptop and a tablet, one on a phone', (
       tester,
     ) async {
       final first = services.first;
       final copy = HomeCopy.services[first.id]!;
-      Finder icon() => find
-          .descendant(of: _row(first), matching: find.byType(ProjectIcon))
+      Finder chip() => find
+          .descendant(of: _row(first), matching: find.byType(AppChip))
           .first;
 
-      await _pump(tester, tall: true);
-      var title = tester.getRect(find.text(copy.title));
-      var body = tester.getRect(find.text(copy.body));
-      expect(body.left, greaterThan(title.right));
-      expect(tester.getRect(icon()).left, greaterThan(body.right));
-
-      await _pump(tester, size: const Size(820, 1180), tall: true);
-      title = tester.getRect(find.text(copy.title));
-      body = tester.getRect(find.text(copy.body));
-      expect(body.left, greaterThan(title.right));
-      expect(tester.getRect(icon()).left, body.left);
-      expect(tester.getRect(icon()).top, greaterThan(body.bottom));
+      for (final size in const <Size>[Size(1440, 900), Size(820, 1180)]) {
+        await _pump(tester, size: size, tall: true);
+        final title = tester.getRect(find.text(copy.title));
+        final body = tester.getRect(find.text(copy.body));
+        expect(body.left, greaterThan(title.right));
+        expect(tester.getRect(chip()).top, greaterThan(body.bottom));
+      }
 
       await _pump(tester, size: const Size(390, 844), tall: true);
-      title = tester.getRect(find.text(copy.title));
-      body = tester.getRect(find.text(copy.body));
+      final title = tester.getRect(find.text(copy.title));
+      final body = tester.getRect(find.text(copy.body));
       expect(body.left, title.left);
       expect(body.top, greaterThan(title.bottom));
-      expect(tester.getRect(icon()).top, greaterThan(body.bottom));
+      expect(tester.getRect(chip()).top, greaterThan(body.bottom));
     });
 
     testWidgets('the texts of all rows start on one line down the page', (
@@ -235,35 +216,6 @@ void main() {
                 .roundToDouble(),
         };
         expect(lefts.length, 1, reason: '$width: $lefts');
-      }
-    });
-
-    testWidgets('a pointer lifts an icon, but not with reduced motion', (
-      tester,
-    ) async {
-      // Tests start as if on a touch screen, where nothing has a hover.
-      FocusManager.instance.highlightStrategy =
-          FocusHighlightStrategy.alwaysTraditional;
-      addTearDown(
-        () => FocusManager.instance.highlightStrategy =
-            FocusHighlightStrategy.automatic,
-      );
-      for (final reduced in <bool>[false, true]) {
-        await _pump(tester, reducedMotion: reduced);
-        final icon = _inside(ServicesSection, find.byType(ProjectIcon)).first;
-        final before = tester.getTopLeft(icon);
-        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        await mouse.addPointer(location: Offset.zero);
-        await mouse.moveTo(tester.getCenter(icon));
-        await tester.pumpAndSettle();
-        final after = tester.getTopLeft(icon);
-        if (reduced) {
-          expect(after, before);
-        } else {
-          expect(after.dy, lessThan(before.dy));
-        }
-        await mouse.removePointer();
-        await tester.pumpAndSettle();
       }
     });
   });
@@ -331,6 +283,9 @@ void main() {
         contactPath,
         SiteLinks.upwork,
         'mailto:${site.email}',
+        // The two buttons on the phone that rings.
+        '/work/',
+        contactPath,
       ]);
       expect(find.text(HomeCopy.ctaLede), findsOneWidget);
       expect(find.text(HomeCopy.ctaPlatformLine), findsOneWidget);
@@ -372,10 +327,21 @@ void main() {
             skipOffstage: false,
           ),
         );
-        final room = <double>[
+        var room = <double>[
           block.width - layout.sidePadding * 2,
           SiteLayout.contentMaxWidth,
         ].reduce((a, b) => a < b ? a : b);
+        // The phone that rings stands beside it, or the call is a card over it.
+        final phone = find.byType(RingingPhone, skipOffstage: false);
+        final small = layout.isShort || layout.isCompact;
+        expect(phone, small ? findsNothing : findsOneWidget);
+        expect(
+          find.byType(CallCard, skipOffstage: false),
+          small ? findsOneWidget : findsNothing,
+        );
+        if (!small) {
+          room -= tester.getSize(phone).width + (layout.isWide ? 88 : 48);
+        }
         for (final line in lines) {
           final box = tester.getRect(
             find.descendant(
@@ -387,6 +353,45 @@ void main() {
           final reason = '${device.key}: "$line" is ${box.width} of $room';
           expect(box.width, lessThanOrEqualTo(room), reason: reason);
           expect(box.width, greaterThan(room * 0.94), reason: reason);
+        }
+      }
+    });
+
+    testWidgets('the phone rings when it is seen, and then it is still', (
+      tester,
+    ) async {
+      for (final size in const <Size>[Size(1440, 900), Size(390, 844)]) {
+        for (final reduced in <bool>[false, true]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: buildTheme(SiteColors.light),
+              home: MediaQuery(
+                data: MediaQueryData(size: size, disableAnimations: reduced),
+                child: const Material(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: <Widget>[SizedBox(height: 2000), CtaBand()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final page = tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position;
+          page.jumpTo(page.maxScrollExtent);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(tester.hasRunningAnimations, !reduced, reason: '$size');
+          await tester.pumpAndSettle();
+          expect(tester.hasRunningAnimations, isFalse);
+          await tester.pumpWidget(const SizedBox());
         }
       }
     });
@@ -434,7 +439,6 @@ void main() {
             for (final item in mainNav) item.path,
             contactPath,
             for (final link in profileLinks) link.url,
-            'https://flutter.dev',
           ], reason: '$width');
           for (final words in <String>[
             site.name,
@@ -442,7 +446,6 @@ void main() {
             FooterCopy.pages,
             FooterCopy.elsewhere,
             FooterCopy.xray,
-            FooterCopy.trademark,
             '© 2026 ${site.name}',
           ]) {
             expect(
@@ -486,7 +489,7 @@ void main() {
         await _scrollThrough(tester);
         final layout = SiteLayout.fromWidth(width);
         expect(layout.bottomBarHeight, width < 720 ? 68 : 0);
-        final words = tester.getRect(find.text(FooterCopy.trademark));
+        final words = tester.getRect(_inside(Footer, find.byType(Text)).last);
         expect(
           900 - words.bottom,
           greaterThanOrEqualTo(layout.bottomBarHeight + safe),
@@ -522,7 +525,7 @@ void main() {
       expect(height, lessThan(844 * 2));
     });
 
-    testWidgets('the heart is read as a word and the logo is a named link', (
+    testWidgets('the heart is read as a word, and no logo of Google is shown', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -531,7 +534,7 @@ void main() {
         find.bySemanticsLabel('Made with love and Flutter'),
         findsOneWidget,
       );
-      expect(find.bySemanticsLabel('Flutter website'), findsOneWidget);
+      expect(find.byType(FlutterLogo), findsNothing);
       semantics.dispose();
     });
   });

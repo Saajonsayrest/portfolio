@@ -9,6 +9,7 @@ import '../../design/shape.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../showcase/studio_widgets.dart';
+import '../../widgets/glass_drop.dart';
 import '../../widgets/pressable.dart';
 import 'stage_tabs.dart';
 import 'stage_tour.dart';
@@ -107,15 +108,21 @@ class _Pill extends StatelessWidget {
     final pill = AnimatedContainer(
       duration: Motion.reduced(context) ? Duration.zero : Motion.base,
       curve: Motion.standard,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
       decoration: BoxDecoration(
         color: picked ? c.button : quietFill(c, active: active),
         borderRadius: BorderRadius.circular(Corners.full),
       ),
-      child: Text(
-        text,
-        style: context.type.button.copyWith(
-          color: picked ? c.onButton : c.text,
+      child: GlassHover.lit(
+        on: active,
+        fill: picked ? c.button : quietFill(c),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+          child: Text(
+            text,
+            style: context.type.button.copyWith(
+              color: picked ? c.onButton : c.text,
+            ),
+          ),
         ),
       ),
     );

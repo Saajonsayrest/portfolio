@@ -7,6 +7,7 @@ import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/glass_drop.dart';
 import '../../widgets/pressable.dart';
 
 /// One round track with a button for each choice. The chosen one stands on a pill, and the pill
@@ -52,6 +53,17 @@ class _FilterTrackState extends State<FilterTrack>
     vsync: this,
     value: 1,
   );
+
+  /// The choice the mouse is on.
+  int? _over;
+
+  void _enter(int i) => setState(() => _over = i);
+
+  void _leave(int i) {
+    if (_over == i) {
+      setState(() => _over = null);
+    }
+  }
 
   /// Where the pill was when the choice changed.
   Rect? _from;
@@ -161,21 +173,38 @@ class _FilterTrackState extends State<FilterTrack>
                     rect: _pillAt(cells[widget.selected]),
                     child: pill!,
                   ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: c.button,
-                      borderRadius: BorderRadius.circular(_height / 2),
-                    ),
+                  child: GlassPill(
+                    lit: _over == widget.selected,
+                    drop: GlassDrop.bead(c.button),
+                    rises: false,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                // The same drop as in the top bar. It goes from choice to choice with the mouse.
+                Positioned.fill(
+                  child: SlidingDrop(
+                    to: switch (_over) {
+                      final over?
+                          when over != widget.selected && over < cells.length =>
+                        cells[over],
+                      _ => null,
+                    },
+                    drop: GlassDrop.on(Glass.onPage(c)),
                   ),
                 ),
                 for (final (i, label) in widget.labels.indexed)
                   Positioned.fromRect(
                     rect: cells[i],
-                    child: _Choice(
-                      label: label,
-                      selected: i == widget.selected,
-                      style: style,
-                      onPressed: () => widget.onSelect(i),
+                    child: MouseRegion(
+                      opaque: false,
+                      onEnter: (_) => _enter(i),
+                      onExit: (_) => _leave(i),
+                      child: _Choice(
+                        label: label,
+                        selected: i == widget.selected,
+                        style: style,
+                        onPressed: () => widget.onSelect(i),
+                      ),
                     ),
                   ),
               ],
@@ -209,21 +238,21 @@ class _Choice extends StatelessWidget {
       builder: (context, states) => Semantics(
         selected: selected,
         child: SizedBox.expand(
-          child: AnimatedContainer(
-            duration: Motion.fast,
-            curve: Motion.standard,
-            margin: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: states.hovered && !selected
-                  ? c.surfaceHigh
-                  : c.surfaceHigh.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(21),
-            ),
-            alignment: Alignment.center,
-            child: AnimatedDefaultTextStyle(
-              duration: Motion.fast,
-              style: style.copyWith(color: selected ? c.onButton : c.textMuted),
-              child: Text(label, maxLines: 1, softWrap: false),
+          child: Center(
+            child: PressMotion(
+              states: states,
+              lift: 0,
+              sink: 0.94,
+              swell: 1.1,
+              child: AnimatedDefaultTextStyle(
+                duration: Motion.fast,
+                style: style.copyWith(
+                  color: selected
+                      ? c.onButton
+                      : (states.active ? c.text : c.textMuted),
+                ),
+                child: Text(label, maxLines: 1, softWrap: false),
+              ),
             ),
           ),
         ),

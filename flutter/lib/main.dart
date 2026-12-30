@@ -5,6 +5,7 @@ import 'app.dart';
 import 'design/licenses.dart';
 import 'platform/dom.dart';
 import 'platform/quiet_semantics.dart';
+import 'start.dart';
 
 void main() {
   // Real paths (`/work/`), not `/#/work/`, trailing slash kept. Must run before runApp.
@@ -15,5 +16,6 @@ void main() {
   // rests while the page scrolls, see SiteBinding.
   SemanticsBinding.instance.ensureSemantics();
   registerFontLicences();
+  startWithPictures();
   runApp(const SiteApp());
 }

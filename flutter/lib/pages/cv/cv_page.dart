@@ -71,7 +71,6 @@ class _Sheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final layout = context.layout;
     final pad = padOf(layout);
     return Padding(
@@ -82,12 +81,7 @@ class _Sheet extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: pad, vertical: pad / 2),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              for (final (i, part) in parts.indexed) ...<Widget>[
-                if (i > 0) Container(height: 1, color: c.line),
-                part,
-              ],
-            ],
+            children: <Widget>[...parts],
           ),
         ),
       ),

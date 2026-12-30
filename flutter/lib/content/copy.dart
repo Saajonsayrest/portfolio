@@ -44,55 +44,73 @@ class ServiceCopy {
 /// One app a visitor can put on the phone in the hero. The name and the fact are the ones on its
 /// project card, the screen is a real screenshot. Site only.
 class HeroApp {
-  const HeroApp(this.slug, this.screen, {this.lead});
+  const HeroApp(this.slug, this.screen, {this.lead, this.light = false});
 
   final String slug;
 
-  /// Asset path of the screen on the phone.
+  /// Asset path of the screen on the phone, and whether its lower part is light.
   final String screen;
+  final bool light;
 
   /// Words before the fact, when the fact alone would say too much about the one app shown.
   final String? lead;
 
   /// Only a project with a block of its own on Home has one.
   CardCopy? get _card => HomeCopy.cards[slug];
-  Project get _project => projectBySlug(slug)!;
+  Project get _project =>
+      slug == familyHome.slug ? familyHome : projectBySlug(slug)!;
+
+  /// Where a tap leads, and the words of the button for it.
+  String get href => blockHref(_project);
+  String get linkWords =>
+      slug == familyHome.slug ? HomeCopy.appLink : HomeCopy.chapterLink;
 
   String get name => _card?.name ?? _project.name;
-  String get fact {
+
+  // An app without an install count says what it is.
+  String get _fact {
     final installs = _project.installs;
-    // NCash has no install count in the CV, so it says what it is.
-    final fact =
-        _card?.fact ??
+    return _card?.fact ??
         (installs == null ? _project.headline : '$installs installs');
-    return lead == null ? fact : '$lead, $fact';
   }
 
+  String get fact => lead == null ? _fact : '$lead, $_fact';
+
   String get icon => _project.icon!;
-  String get link => 'See $name';
+
+  /// What the app is, in a few words. It stands under the name on the first screen.
+  String get about => _project.headline;
+
+  /// The line under [about]. Null when it would only say the same again.
+  String? get proof => _fact == about ? null : _fact;
+
+  /// Read out for the icon that brings the app onto the phone, and for the way to its story.
+  String get show => 'Show $name on the phone';
+  String get link => '$linkWords, $name';
 
   /// Read out for the button and for the picture on the phone.
   String get label => '$name, $fact';
   String get screenLabel => 'A screen of $name';
 }
 
-/// The best apps, on the phone of the first screen, in the order they come. Only a few, because the
-/// visitor scrolls through all of them on the way down. Two neighbours never have the same colour,
-/// because the whole block takes it. The one of Classic Tech is Caro TV, so the installs say they
-/// count four apps.
+/// The apps on the phone of the first screen, the best looking screens first (Sajon, 2026-12-30).
+/// Two neighbours never have the same colour, because the whole block takes it.
 ///
 /// An app that has only posters in the stores, with a phone drawn into them, has its screen in
 /// assets/reel/: cut out of a poster, or the home page of Luminate from its own website.
 const List<HeroApp> heroApps = <HeroApp>[
+  HeroApp('wipray', 'assets/screenshots/wipray/home.webp'),
+  HeroApp('we-preach', 'assets/screenshots/we-preach/home.webp', light: true),
   HeroApp('luminate', 'assets/reel/luminate.webp'),
+  HeroApp('smartsikshya', 'assets/reel/smartsikshya-home.webp', light: true),
   HeroApp(
     'classic-tech',
-    'assets/screenshots/classic-tech/caro-tv-home.webp',
-    lead: 'Four apps',
+    'assets/screenshots/classic-tech/customer-home.webp',
+    light: true,
   ),
-  HeroApp('wipray', 'assets/screenshots/wipray/explore.webp'),
-  HeroApp('ncash', 'assets/reel/ncash.webp'),
   HeroApp('jeewit-bachan', 'assets/reel/jeewit-bachan.webp'),
+  HeroApp('ncash', 'assets/reel/ncash.webp', light: true),
+  HeroApp('family-home', 'assets/reel/family-home.webp', light: true),
 ];
 
 abstract final class HomeCopy {
@@ -106,7 +124,7 @@ abstract final class HomeCopy {
   static const String headline = '$heroLine1 $heroLine2 $heroLine3$heroAccent';
 
   static const String lede =
-      'I am a mobile engineer in Kathmandu, working in Flutter and native Kotlin. You talk to me, and I write the code.';
+      'I am a Flutter engineer in Kathmandu, with React Native and native Kotlin when a project needs them. You talk to me, and I write the code.';
   static const String primaryCta = 'Start a project';
   static const String secondaryCta = 'See my work';
 
@@ -130,25 +148,27 @@ abstract final class HomeCopy {
   static const String callLabel =
       'A phone that shows a call from Sajon Shrestha';
 
-  /// The caption of the phone while the call is on it.
-  static const String reelTitle = 'Five real apps';
-  static const String reelHint = 'Scroll, or let them play';
+  /// The card with the app icons while the call is on the phone.
+  static const String reelTitle = 'Tap an app to see it';
+  static const String reelHint = 'Luminate, WiPray, NCash and more';
   static const String reelNext = 'Next app';
   static const String reelPrevious = 'Previous app';
-  static const String reelPause = 'Pause the apps';
-  static const String reelPlay = 'Play the apps';
-
-  /// Over the grid of store listings.
-  static const String proofTitle = 'My apps on Google Play';
-  static const List<String> proofLines = <String>['My apps on', 'Google Play'];
 
   /// The link on each full colour project block.
   static const String chapterLink = 'See how I built it';
 
-  static const String workTitleLead = 'Some apps ';
-  static const String workTitleAccent = 'I’ve built';
+  /// On the block of a project that has no page of its own yet.
+  static const String storeLink = 'See it on Google Play';
+  static const String appLink = 'See the app';
+
+  static const String workTitleLead = 'The work ';
+  static const String workTitleAccent = 'behind the apps';
   static const String workTitle = '$workTitleLead$workTitleAccent';
   static const String workAll = 'See all my work';
+
+  /// Under the icon of an app that is in the store, and of one that is not there yet.
+  static const String onPlay = 'On Google Play';
+  static const String notReleased = 'In development';
 
   static const Map<String, CardCopy> cards = <String, CardCopy>{
     'wipray': CardCopy(
@@ -159,17 +179,53 @@ abstract final class HomeCopy {
     'we-preach': CardCopy(
       name: 'We Preach',
       line: 'Video and audio streaming, built from zero.',
-      fact: 'In development, not released yet',
+      // "In development" stands under its icon already.
+      fact: 'Not released yet',
     ),
     'classic-tech': CardCopy(
       name: 'Classic Tech',
-      line: 'Four apps for Nepal’s fifth largest internet provider.',
-      fact: '110,000+ installs',
+      line: 'The customer app of Nepal’s fifth largest internet provider, in native Kotlin. NNET is the same app under a second brand.',
+      fact: '100,000+ installs',
+    ),
+    'classic-engine': CardCopy(
+      name: 'Classic Engine',
+      line: 'The staff app of Classic Tech. I moved it from React Native to Flutter as the only developer.',
+      fact: '10,000+ installs',
+    ),
+    'caro-tv-nepal': CardCopy(
+      name: 'Caro TV',
+      line: 'Live TV in Flutter: the phone app, and a second app inside the set-top box.',
+      fact: '1,000+ installs',
+    ),
+    'dealer-partner': CardCopy(
+      name: 'Dealer Partner',
+      line: 'A Flutter app where sales leads go in and referrals get paid, each with the customer’s house on the map.',
+      fact: '1,000+ installs',
     ),
     'smartsikshya': CardCopy(
       name: 'SmartSikshya',
-      line: 'One school app, shipped as six school brands from the same code.',
+      line: 'A multi-tenant school app used by many schools. Six schools also ship it under their own name.',
       fact: 'Seven Play listings',
+    ),
+    'luminate': CardCopy(
+      name: 'Luminate',
+      line: 'Audiobooks, podcasts and listening plans that go on with the screen locked.',
+      fact: '1,000+ installs',
+    ),
+    'jeewit-bachan': CardCopy(
+      name: 'Jeewit Bachan',
+      line: 'Bible lessons, books and videos for people who read and listen in Nepali.',
+      fact: '1,000+ installs',
+    ),
+    'family-home': CardCopy(
+      name: 'Family Home',
+      line: 'In FHCB Affiliate POS, affiliates search or scan a book and take the order face to face.',
+      fact: 'New on Google Play',
+    ),
+    'ncash': CardCopy(
+      name: 'NCash',
+      line: 'A digital wallet for Nepal with QR payments. I built new features on it for a year.',
+      fact: '5,000+ installs',
     ),
   };
 
@@ -230,7 +286,7 @@ abstract final class HomeCopy {
     'about',
     'your app.',
   ];
-  static const String ctaLede = 'Four short steps, straight to me.';
+  static const String ctaLede = 'A few short questions, straight to me.';
   static const String ctaPlatformLine =
       'Prefer a platform with payment protection?';
   static const String ctaEmailLine = 'Or write to';
@@ -338,10 +394,10 @@ abstract final class StudioCopy {
 abstract final class WorkCopy {
   static const String title = 'Work';
   static const String lede =
-      'Seven projects, from a wallet in Nepal to the apps of an internet provider and media platforms for US clients. Open one to see what I did on it.';
+      'From a wallet in Nepal to the apps of an internet provider and media platforms for US clients. Open one to see more.';
   static const String listingsTitle = 'On Google Play';
   static const String listingsLede =
-      'Seven listings. Each name opens its store page.';
+      'Apps you can install today. Each name opens its page, with the store links.';
   static const String countLabel = 'projects';
 
   /// Beside the filter chips: "3 projects".
@@ -425,7 +481,21 @@ abstract final class ServicesCopy {
   static const String demoTitle = 'Try what I build';
   static const List<String> demoLines = <String>['Try what', 'I build'];
   static const String demoLede =
-      'Each one runs on the phone as a small demo I built for this site.';
+      'Each kind of work has a small demo on the phone. I built them in Flutter for this site, so tap and try.';
+
+  /// On the phone before the first demo, and read out for an icon.
+  static const String demoHint = 'Tap an app to try it';
+  static String openDemo(String name) => 'Open the demo, $name';
+
+  /// The names under the icons on the phone.
+  static const Map<String, String> demoNames = <String, String>{
+    'flutter-apps': 'Build',
+    'migration': 'Move',
+    'playback': 'Play',
+    'payments': 'Pay',
+    'release': 'Release',
+    'white-label': 'Brands',
+  };
 
   /// The same on a small screen.
   static const String demoNote = 'Small demos I built for this site.';
@@ -447,6 +517,18 @@ abstract final class ServicesCopy {
 }
 
 abstract final class AboutCopy {
+  // The couple app. Facts from its own notes.
+  static const String giftLabel = 'Off the clock';
+  static const String giftTitle = 'A gift I made';
+  static const String giftBody =
+      'Not client work. I made this one for my girlfriend, for a special day. It counts our days together on the home screen, keeps a timeline of memories and has small games for two. It works with no internet, and what we put in it stays on our phones.';
+  static const List<String> giftStack = <String>[
+    'Flutter',
+    'Home screen widget',
+    'Games for two',
+    'Works offline',
+  ];
+
   /// His name, not "About": an employer or a university reads it first, beside the portrait.
   static const String title = 'Sajon Shrestha';
 
@@ -488,7 +570,11 @@ abstract final class CvCopy {
 abstract final class ContactCopy {
   static const String title = 'Start a project';
   static const String lede =
-      'Answer four short steps and the brief goes to me by email or WhatsApp. This site does not keep what you type.';
+      'Answer a few short questions and the brief goes to me by email or WhatsApp. This site does not keep what you type.';
+
+  /// In a browser that cannot run the form.
+  static const String withoutForm =
+      'Send me an email or a WhatsApp message. Tell me what the app should do and when you need it.';
 
   static const String stepOf = 'Step';
   static const String next = 'Next';
@@ -612,12 +698,13 @@ abstract final class FooterCopy {
   static const String elsewhere = 'Elsewhere';
   static const String madeWith = 'Made with ';
   static const String andFlutter = ' and Flutter';
-  static const String xray = 'See how this page is built';
 
-  /// The exact words Flutter's brand page asks for on a site that shows the logo, so the "we" in
-  /// it stays.
-  static const String trademark =
-      'Flutter and the related logo are trademarks of Google LLC. We are not endorsed by or affiliated with Google LLC.';
+  /// Under it on the HTML pages, for everyone who looks inside one: how they are made, and a link
+  /// to the one part that is a running Flutter app.
+  static const String builtNote =
+      'Pages built from Dart, sent as HTML so they open fast.';
+  static const String liveNote = 'The phone on Services is a live Flutter app.';
+  static const String xray = 'See how this page is built';
 }
 
 /// The command palette (Cmd or Ctrl and K). Entries for pages and projects come from the
@@ -649,6 +736,9 @@ abstract final class PaletteCopy {
 }
 
 abstract final class ShellCopy {
+  /// The name beside the mark. The full name stands on About, on the CV and in the footer.
+  static const String name = 'Sajon';
+
   static const String start = 'Start a project';
 
   /// The same button where there is little room. A screen reader still says [start].
@@ -656,6 +746,9 @@ abstract final class ShellCopy {
 
   /// What a screen reader calls the group of page links.
   static const String pages = 'Pages';
+
+  /// What a screen reader calls the button with the moon.
+  static const String theme = 'Switch between the light and the dark theme';
 }
 
 // Hidden blocks. Both stay empty until the answers to plan/07-questions.md Q1 to Q10 are in.
@@ -675,12 +768,12 @@ abstract final class FaqCopy {
 
 /// Meta description per route, 155 characters at most.
 const Map<String, String> routeDescriptions = <String, String>{
-  '/': 'I am a Flutter and mobile engineer in Kathmandu. I have shipped seven products across thirteen Google Play listings, and one is past 100,000 installs.',
+  '/': 'I am a Flutter and mobile engineer in Kathmandu. I have worked on ten products across seventeen Google Play listings, and one is past 100,000 installs.',
   '/work/': 'Seven projects, from a wallet in Nepal to media platforms for US clients. Each page says what I did and what the app runs on.',
   '/services/': 'Flutter apps, React Native apps moved over to Flutter, and the release pipeline that ships them. Each service links to a project where I did it.',
   '/about/': 'Mobile engineer since 2022, across four roles. Computer Engineering at Tribhuvan University. The research questions I want to work on are here too.',
   '/cv/': 'My CV in short, with a link to the full PDF. It lists four roles, my degree and the skills I use most.',
-  '/contact/': 'Answer four short steps and the brief reaches me by email or WhatsApp. This site does not keep what you type.',
+  '/contact/': 'Answer a few short questions and the brief reaches me by email or WhatsApp. This site does not keep what you type.',
 };
 
 /// Meta description of a case study, built from the project's own facts.
@@ -702,15 +795,16 @@ Iterable<String> allCopyStrings() sync* {
   yield HomeCopy.reelHint;
   yield HomeCopy.reelNext;
   yield HomeCopy.reelPrevious;
-  yield HomeCopy.reelPause;
-  yield HomeCopy.reelPlay;
   yield HomeCopy.chapterLink;
   for (final app in heroApps) {
     yield app.fact;
+    yield app.about;
+    yield app.show;
     yield app.link;
   }
-  yield HomeCopy.proofTitle;
   yield HomeCopy.workTitle;
+  yield HomeCopy.onPlay;
+  yield HomeCopy.notReleased;
   yield HomeCopy.workAll;
   for (final card in HomeCopy.cards.values) {
     yield card.name;
@@ -808,6 +902,8 @@ Iterable<String> allCopyStrings() sync* {
   yield ContactCopy.privacyNote;
   yield ContactCopy.reviewEmpty;
   yield NotFoundCopy.line;
+  yield FooterCopy.builtNote;
+  yield FooterCopy.liveNote;
   yield PaletteCopy.placeholder;
   yield PaletteCopy.empty;
   yield PaletteCopy.keysHint;

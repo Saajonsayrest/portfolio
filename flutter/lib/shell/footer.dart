@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../content/copy.dart';
 import '../content/routes.dart';
@@ -15,9 +14,7 @@ import '../design/typography.dart';
 import '../showcase/xray.dart';
 import '../showcase/xray_labels.dart';
 import '../widgets/balanced_text.dart';
-import '../widgets/flutter_tile.dart';
 import '../widgets/pressable.dart';
-import '../widgets/site_link.dart';
 import '../widgets/text_link.dart';
 
 /// Tests replace this so the copyright year does not move their golden files.
@@ -79,7 +76,6 @@ class _Content extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final layout = context.layout;
-    final c = context.colors;
     final type = context.type;
     final room = Footer._room(layout);
 
@@ -122,7 +118,12 @@ class _Content extends StatelessWidget {
         right: _LinkTable(pages: pages, elsewhere: elsewhere),
       );
       bottom = _TwoSides(
-        left: made,
+        // As high as the switch, so all the words of the row stand on one line.
+        left: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.centerLeft,
+          child: made,
+        ),
         right: Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -174,16 +175,8 @@ class _Content extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         top,
-        SizedBox(height: layout.isCompact ? 16 : 24),
-        Divider(height: 1, thickness: 1, color: c.line),
-        const SizedBox(height: 12),
+        SizedBox(height: layout.isCompact ? 24 : 32),
         bottom,
-        SizedBox(height: layout.isCompact ? 12 : 4),
-        BalancedText(
-          FooterCopy.trademark,
-          style: type.small.copyWith(color: c.textFaint, fontSize: 13),
-          room: room,
-        ),
       ],
     );
   }
@@ -353,6 +346,37 @@ class _FooterLink extends StatelessWidget {
   }
 }
 
+/// The heart. Drawn on a square of 24.
+class _HeartPainter extends CustomPainter {
+  const _HeartPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..scale(size.width / 24)
+      ..drawPath(
+        Path()
+          ..moveTo(12, 21.35)
+          ..lineTo(10.55, 20.03)
+          ..cubicTo(5.4, 15.36, 2, 12.28, 2, 8.5)
+          ..cubicTo(2, 5.42, 4.42, 3, 7.5, 3)
+          ..cubicTo(9.24, 3, 10.91, 3.81, 12, 5.09)
+          ..cubicTo(13.09, 3.81, 14.76, 3, 16.5, 3)
+          ..cubicTo(19.58, 3, 22, 5.42, 22, 8.5)
+          ..cubicTo(22, 12.28, 18.6, 15.36, 13.45, 20.04)
+          ..close(),
+        Paint()..color = color,
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_HeartPainter oldDelegate) => oldDelegate.color != color;
+}
+
 class _MadeWith extends StatelessWidget {
   const _MadeWith();
 
@@ -361,41 +385,21 @@ class _MadeWith extends StatelessWidget {
     final c = context.colors;
     final style = context.type.small.copyWith(color: c.text);
 
-    // Wraps for the same reason as the x-ray switch: large text needs a second line.
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
-      children: <Widget>[
-        Semantics(
-          label: 'Made with love and Flutter',
-          excludeSemantics: true,
-          child: Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Text(FooterCopy.madeWith, style: style),
-              SvgPicture.asset(
-                'assets/svg/heart.svg',
-                width: 14,
-                height: 14,
-                colorFilter: ColorFilter.mode(c.love, BlendMode.srcIn),
-              ),
-              Text(FooterCopy.andFlutter, style: style),
-            ],
+    return Semantics(
+      label: 'Made with love and Flutter',
+      excludeSemantics: true,
+      // Wraps for the same reason as the x-ray switch: large text needs a second line.
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          Text(FooterCopy.madeWith, style: style),
+          CustomPaint(
+            size: const Size.square(14),
+            painter: _HeartPainter(c.love),
           ),
-        ),
-        SiteLink(
-          href: 'https://flutter.dev',
-          semanticLabel: 'Flutter website',
-          focusRadius: 8,
-          // On a white tile, because the darkest part of the logo is the colour of this ground.
-          builder: (context, states) => AnimatedScale(
-            scale: states.active && !Motion.reduced(context) ? 1.1 : 1,
-            duration: Motion.fast,
-            curve: Motion.standard,
-            child: const FlutterTile(size: 30, shadow: true),
-          ),
-        ),
-      ],
+          Text(FooterCopy.andFlutter, style: style),
+        ],
+      ),
     );
   }
 }

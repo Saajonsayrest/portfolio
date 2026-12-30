@@ -8,6 +8,7 @@ import '../../content/site.dart';
 import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
+import '../../widgets/glass_drop.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/site_link.dart';
 
@@ -36,7 +37,7 @@ class CallScreen extends StatelessWidget {
   static const double _portraitLeft = -164;
 
   /// The green of the answer button. Deep enough for a white icon.
-  static const Color _answer = Color(0xFF15893F);
+  static const Color answer = Color(0xFF15893F);
 
   @override
   Widget build(BuildContext context) {
@@ -129,8 +130,8 @@ class CallScreen extends StatelessWidget {
                         child: _CallButton(
                           label: HomeCopy.callStart,
                           href: contactPath,
-                          fill: _answer,
-                          icon: _RingingPainter(Colors.white),
+                          fill: answer,
+                          icon: ReceiverPainter(Colors.white),
                         ),
                       ),
                     ],
@@ -187,14 +188,14 @@ class _CallButton extends StatelessWidget {
             scale: _scale(context, states),
             duration: Motion.fast,
             curve: Motion.standard,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: fill,
-                shape: BoxShape.circle,
-                // The light edge that makes it look like glass. No real blur: the phone already
-                // moves with the row, and what lies behind is one plain colour.
-                border: Border.all(color: const Color(0x73FFFFFF), width: 1.5),
-              ),
+            // The same glass as the buttons of the page: a bead of the green, and clear glass over
+            // the jacket.
+            child: GlassPill(
+              lit: states.active,
+              rises: false,
+              drop: fill.a < 1
+                  ? GlassDrop(night: false, body: fill)
+                  : GlassDrop.bead(fill),
               child: SizedBox.square(
                 dimension: _round,
                 child: Center(
@@ -297,8 +298,8 @@ class _StatusBarPainter extends CustomPainter {
 }
 
 /// A telephone receiver with two rings beside it. Drawn on a square of 24.
-class _RingingPainter extends CustomPainter {
-  const _RingingPainter(this.color);
+class ReceiverPainter extends CustomPainter {
+  const ReceiverPainter(this.color);
 
   final Color color;
 
@@ -354,7 +355,7 @@ class _RingingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RingingPainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(ReceiverPainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// Four app icons, two by two. Drawn on a square of 24.

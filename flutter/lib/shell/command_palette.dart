@@ -12,6 +12,7 @@ import '../design/shape.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
 import '../widgets/glass.dart';
+import '../widgets/glass_drop.dart';
 import '../widgets/icons.dart';
 import '../widgets/pressable.dart';
 
@@ -146,7 +147,7 @@ class _CommandPaletteState extends State<CommandPalette> {
                 child: ColoredBox(
                   // The page goes quiet behind the glass, in the site's own navy.
                   color: SiteColors.ink.withValues(
-                    alpha: c.isDark ? 0.6 : 0.32,
+                    alpha: c.isDark ? 0.6 : 0.18,
                   ),
                 ),
               ),
@@ -192,92 +193,108 @@ class _CommandPaletteState extends State<CommandPalette> {
       tint: c.surface,
       words: <Color>[c.text, c.textMuted, c.textFaint],
       cut: GlassCut.window,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            child: Row(
-              children: <Widget>[
-                SiteIcon(
-                  SiteIconKind.search,
-                  size: 22,
-                  strokeWidth: 2.2,
-                  color: c.text,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: TextField(
-                    controller: _query,
-                    autofocus: true,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    textInputAction: TextInputAction.search,
-                    cursorColor: c.accent,
-                    style: type.body.copyWith(fontSize: 18, height: 1.3),
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      filled: false,
-                      contentPadding: EdgeInsets.symmetric(
-                        vertical: flat ? 12 : 21,
+      // By day the window is nearly solid white: dark words over a dark page could not be read.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.surface.withValues(alpha: c.isDark ? 0 : 0.88),
+          borderRadius: BorderRadius.circular(Corners.tile),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: Row(
+                children: <Widget>[
+                  SiteIcon(
+                    SiteIconKind.search,
+                    size: 22,
+                    strokeWidth: 2.2,
+                    color: c.text,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: TextField(
+                      controller: _query,
+                      autofocus: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.search,
+                      cursorColor: c.accent,
+                      style: type.body.copyWith(fontSize: 18, height: 1.3),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        contentPadding: EdgeInsets.symmetric(
+                          vertical: flat ? 12 : 21,
+                        ),
+                        hintText: PaletteCopy.placeholder,
+                        hintMaxLines: 1,
+                        hintStyle: type.body.copyWith(
+                          fontSize: 18,
+                          height: 1.3,
+                          color: c.textFaint,
+                        ),
                       ),
-                      hintText: PaletteCopy.placeholder,
-                      hintMaxLines: 1,
-                      hintStyle: type.body.copyWith(
-                        fontSize: 18,
-                        height: 1.3,
-                        color: c.textFaint,
-                      ),
+                      onChanged: _onChanged,
+                      onSubmitted: (_) => _runSelected(),
                     ),
-                    onChanged: _onChanged,
-                    onSubmitted: (_) => _runSelected(),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, thickness: 1, color: c.line),
+            if (_results.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 28,
+                ),
+                child: Text(PaletteCopy.empty, style: type.small),
+              )
+            else
+              // Seven rows at most, and fewer in a window with little height.
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight:
+                        math.min(_results.length, 7) * _rowHeight +
+                        _listPadding * 2,
+                  ),
+                  child: ListView.builder(
+                    controller: _scroll,
+                    padding: const EdgeInsets.all(_listPadding),
+                    itemExtent: _rowHeight,
+                    itemCount: _results.length,
+                    itemBuilder: (context, i) => _row(context, i),
                   ),
                 ),
-              ],
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: c.line),
-          if (_results.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
-              child: Text(PaletteCopy.empty, style: type.small),
-            )
-          else
-            // Seven rows at most, and fewer in a window with little height.
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight:
-                      math.min(_results.length, 7) * _rowHeight +
-                      _listPadding * 2,
+              ),
+            // Only a reminder, so a flat window gives its room to the list.
+            if (!flat) ...<Widget>[
+              Divider(height: 1, thickness: 1, color: c.line),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 14,
                 ),
-                child: ListView.builder(
-                  controller: _scroll,
-                  padding: const EdgeInsets.all(_listPadding),
-                  itemExtent: _rowHeight,
-                  itemCount: _results.length,
-                  itemBuilder: (context, i) => _row(context, i),
+                child: Text(
+                  PaletteCopy.keysHint,
+                  style: type.small.copyWith(fontSize: 13, color: c.textFaint),
                 ),
               ),
-            ),
-          // Only a reminder, so a flat window gives its room to the list.
-          if (!flat) ...<Widget>[
-            Divider(height: 1, thickness: 1, color: c.line),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-              child: Text(
-                PaletteCopy.keysHint,
-                style: type.small.copyWith(fontSize: 13, color: c.textFaint),
-              ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
+
+  /// Room for the small word at the end of a row.
+  static const double _hintWidth = 92;
 
   Widget _row(BuildContext context, int i) {
     final entry = _results[i];
@@ -298,44 +315,45 @@ class _CommandPaletteState extends State<CommandPalette> {
               setState(() => _selected = i);
             }
           },
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              // Solid, because this row is what Enter opens. It has to be seen at a glance.
-              color: lit ? c.accent : c.accent.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(Corners.small),
-            ),
+          child: GlassHover(
+            // This row is what Enter opens.
+            on: lit,
+            drop: GlassDrop.on(c, radius: Corners.small),
             child: SizedBox(
               width: double.infinity,
               height: _rowHeight - 4,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
+                // The name in the middle of the row, and what it is very small at its end. Both
+                // ends are equally wide, so the middle is the middle of the row.
                 child: Row(
                   children: <Widget>[
+                    const SizedBox(width: _hintWidth),
                     Expanded(
-                      flex: 3,
                       child: Text(
                         entry.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                         style: type.body.copyWith(
-                          color: lit ? c.onAccent : c.text,
+                          color: c.text,
                           fontVariations: const <FontVariation>[
                             FontVariation('wght', 600),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
+                    SizedBox(
+                      width: _hintWidth,
                       child: Text(
                         entry.hint,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.end,
                         style: type.small.copyWith(
-                          fontSize: 14,
-                          color: lit ? c.onAccent : c.textFaint,
+                          fontSize: 11,
+                          height: 1.2,
+                          color: lit ? c.text : c.textFaint,
                         ),
                       ),
                     ),

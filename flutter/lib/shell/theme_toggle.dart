@@ -6,6 +6,7 @@ import '../design/motion.dart';
 import '../design/theme_controller.dart';
 import '../design/tokens.dart';
 import '../showcase/theme_reveal.dart';
+import '../widgets/glass_drop.dart';
 import '../widgets/pressable.dart';
 
 /// Switches between dark and light. The icon shows what a press will give you: the sun while the
@@ -17,7 +18,6 @@ class ThemeToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = ThemeScope.of(context);
     final light = controller.isLight;
-    final c = context.colors;
 
     return RoundButton(
       onPressed: () => ThemeReveal.switchTheme(
@@ -25,31 +25,34 @@ class ThemeToggle extends StatelessWidget {
         origin: ThemeReveal.centreOf(context),
       ),
       semanticLabel: light ? 'Switch to dark theme' : 'Switch to light theme',
-      child: TweenAnimationBuilder<double>(
+      icon: (color) => TweenAnimationBuilder<double>(
         tween: Tween<double>(end: light ? 0 : 1),
         duration: Motion.reduced(context) ? Duration.zero : Motion.base,
         curve: Motion.standard,
         builder: (context, sunness, _) => CustomPaint(
           size: const Size.square(24),
-          painter: _SunMoonPainter(sunness, c.text),
+          painter: _SunMoonPainter(sunness, color),
         ),
       ),
     );
   }
 }
 
-/// A round button with an icon, for the top bar. Clear until the pointer or the focus is on it.
+/// A round button with an icon, for the top bar. Clear until the pointer or the focus is on it. Then a
+/// drop of glass comes up under it, and the icon grows and leans a little.
 class RoundButton extends StatelessWidget {
   const RoundButton({
     required this.onPressed,
     required this.semanticLabel,
-    required this.child,
+    required this.icon,
     super.key,
   });
 
   final VoidCallback onPressed;
   final String semanticLabel;
-  final Widget child;
+
+  /// Makes the icon in the colour that can be read there right now.
+  final Widget Function(Color color) icon;
 
   static const double size = 44;
 
@@ -61,23 +64,28 @@ class RoundButton extends StatelessWidget {
       semanticLabel: semanticLabel,
       focusRadius: size / 2,
       builder: (context, states) {
-        final fill = quietFill(c, active: states.pressed);
+        final on = states.active || states.pressed;
         return PressMotion(
           states: states,
           lift: 0,
           sink: 0.9,
-          child: AnimatedContainer(
-            duration: Motion.fast,
-            curve: Motion.standard,
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: states.active || states.pressed
-                  ? fill
-                  : fill.withValues(alpha: 0),
+          child: GlassHover(
+            // Under a mouse the bar brings its own drop, which slides between the round buttons.
+            on: on && !states.hovered,
+            drop: GlassDrop.on(c),
+            child: SizedBox.square(
+              dimension: size,
+              child: Center(
+                child: PressMotion(
+                  states: states,
+                  lift: 0,
+                  sink: 1,
+                  swell: 1.14,
+                  turn: -0.3,
+                  child: icon(c.text),
+                ),
+              ),
             ),
-            child: Center(child: child),
           ),
         );
       },

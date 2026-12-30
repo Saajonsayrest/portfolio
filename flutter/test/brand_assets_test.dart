@@ -100,24 +100,28 @@ void main() {
   });
 
   group('icons', () {
-    // Name, edge in pixels, the letters, how wide they are, round corners or the whole square.
-    const icons = <(String, int, String, double, bool)>[
-      ('favicon.png', 96, 'S', 0.66, true),
-      ('icons/Icon-192.png', 192, 'Sajon', 0.78, false),
-      ('icons/Icon-512.png', 512, 'Sajon', 0.78, false),
-      ('icons/Icon-maskable-192.png', 192, 'Sajon', 0.62, false),
-      ('icons/Icon-maskable-512.png', 512, 'Sajon', 0.62, false),
+    // Name, edge in pixels, how much of it the mark takes, round corners or a full square.
+    const icons = <(String, int, double, bool)>[
+      // The mark is a whole number of times its own 30 pixels, so its edges are sharp. A tab shows
+      // the first one 16 pixels high: then the line, the gaps and the edge are 2, 2 and 3 pixels.
+      ('favicon.png', 96, 60 / 96, true),
+      ('icons/Icon-192.png', 192, 120 / 192, false),
+      ('icons/Icon-512.png', 512, 300 / 512, false),
+      ('icons/Icon-maskable-192.png', 192, 90 / 192, false),
+      ('icons/Icon-maskable-512.png', 512, 240 / 512, false),
     ];
-    for (final (name, edge, text, share, round) in icons) {
+    for (final (name, edge, share, round) in icons) {
       testWidgets(name, (tester) async {
         final size = Size(edge.toDouble(), edge.toDouble());
         await pumpArt(
           tester,
           size,
-          NameIcon(text: text, share: share, round: round),
+          RepaintBoundary(
+            child: MarkIcon(share: share, round: round),
+          ),
         );
         await expectLater(
-          find.byType(NameIcon),
+          find.byType(MarkIcon),
           matchesGoldenFile('../web/$name'),
         );
       });

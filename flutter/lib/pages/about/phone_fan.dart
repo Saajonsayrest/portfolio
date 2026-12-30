@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,24 +9,34 @@ import '../../design/motion.dart';
 import '../../design/project_colour.dart';
 import '../../design/shape.dart';
 import '../../design/tokens.dart';
-import '../../platform/dom.dart';
 import '../../widgets/reveal.dart';
 import '../../widgets/screen_shot.dart';
 import '../../widgets/site_link.dart';
 import '../home/call_screen.dart';
 import 'depth.dart';
 
-/// The phone with the call from Sajon, and the real apps he built on phones beside it, spread like
-/// cards in a hand. The lower edge of the block cuts them.
+/// The phone with the call from Sajon, and the real apps he built on whole phones beside it, in one
+/// line. The front one is the largest.
 ///
-/// They rise once when the page opens, follow the mouse by a few pixels, and then rest. A click on
+/// They come out from behind it once when the page opens, follow the mouse by a few pixels, and then rest. A click on
 /// an app opens its project. The same links stand on the Work page, so a screen reader and the Tab
 /// key do not meet them here.
 class PhoneFan extends StatefulWidget {
-  const PhoneFan({required this.size, super.key});
+  const PhoneFan({
+    required this.width,
+    required this.margin,
+    required this.most,
+    super.key,
+  });
 
-  /// As wide as the block, and the part of the phones that can be seen.
-  final Size size;
+  /// As wide as the block.
+  final double width;
+
+  /// The least room at both ends of the line.
+  final double margin;
+
+  /// The front phone gets no wider than this.
+  final double most;
 
   /// From the middle to the outside: right, left, right, left.
   static const List<String> _apps = <String>[
@@ -63,13 +74,7 @@ class _PhoneFanState extends State<PhoneFan>
     if (Motion.reduced(context) || RevealScope.showAllOf(context)) {
       return;
     }
-    _rise.value = 0;
-    // The start-up page may still cover the app.
-    onceAppShown(() {
-      if (mounted) {
-        _rise.forward();
-      }
-    });
+    unawaited(_rise.forward(from: 0));
   }
 
   @override
@@ -80,74 +85,63 @@ class _PhoneFanState extends State<PhoneFan>
 
   @override
   Widget build(BuildContext context) {
-    final Size(:width, :height) = widget.size;
-    // Of the front phone the block shows his face and ends above the two buttons of the call.
-    final front = math.min(height / 1.6, width * (width < 600 ? 0.5 : 0.33));
+    final width = widget.width;
     final count = width < 600 ? 2 : 4;
-    final near = math.min(front * 1.0, width * 0.35);
-    final far = math.min(front * 1.9, width * 0.45);
+    // The whole line of three or five phones, in widths of the front one, fits into the block.
+    final front = math.min(
+      widget.most,
+      (width - 2 * widget.margin) / (count == 2 ? 2.31 : 3.3),
+    );
     final apps = PhoneFan.apps;
     return ExcludeSemantics(
-      child: ClipRect(
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              // The ones at the outside stand at the back.
-              for (var i = count - 1; i >= 0; i--)
-                _place(
-                  middle:
-                      width / 2 + (i.isEven ? 1 : -1) * (i < 2 ? near : far),
-                  top: height * (i < 2 ? 0.13 : 0.29),
-                  width: front * (i < 2 ? 0.9 : 0.8),
-                  turn: (i.isEven ? 1 : -1) * (i < 2 ? 0.065 : 0.125),
-                  order: i < 2 ? 1 : 2,
-                  child: (width) => _AppPhone(app: apps[i], width: width),
-                ),
+      child: SizedBox(
+        width: width,
+        height: PhoneBody.heightFor(front, CallScreen.ratio),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            // The ones at the outside stand at the back.
+            for (var i = count - 1; i >= 0; i--)
               _place(
-                middle: width / 2,
-                top: height * 0.02,
-                width: front,
-                turn: 0,
-                order: 0,
-                child: (width) => _Lifted(
-                  color: SiteColors.popInk,
+                away: front * (i.isEven ? 1 : -1) * (i < 2 ? 0.755 : 1.185),
+                width: front * (i < 2 ? 0.8 : 0.64),
+                order: i < 2 ? 1 : 2,
+                child: (width) => _AppPhone(app: apps[i], width: width),
+              ),
+            _place(
+              away: 0,
+              width: front,
+              order: 0,
+              child: (width) => _Lifted(
+                color: SiteColors.popInk,
+                width: width,
+                child: PhoneBody(
                   width: width,
-                  child: PhoneBody(
-                    width: width,
-                    ratio: CallScreen.ratio,
-                    child: const IgnorePointer(child: CallScreen()),
-                  ),
+                  ratio: CallScreen.ratio,
+                  child: const IgnorePointer(child: CallScreen()),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
+  /// A phone on the ground line, [away] from the middle of the block.
   Widget _place({
-    required double middle,
-    required double top,
+    required double away,
     required double width,
-    required double turn,
     required int order,
     required Widget Function(double width) child,
   }) {
     final arrival = CurvedAnimation(
       parent: _rise,
-      curve: Interval(
-        order * 0.14,
-        0.72 + order * 0.14,
-        curve: Curves.easeOutCubic,
-      ),
+      curve: Interval(0, 0.8 + order * 0.1, curve: Curves.easeOutCubic),
     );
     return Positioned(
-      left: middle - width / 2,
-      top: top,
+      left: widget.width / 2 + away - width / 2,
+      bottom: 0,
       child: AnimatedBuilder(
         animation: arrival,
         // Drawn once. The movement only shifts the picture.
@@ -155,9 +149,10 @@ class _PhoneFanState extends State<PhoneFan>
           reach: const <double>[10, 6, 3][order],
           child: child(width),
         ),
+        // They come out from behind the front phone, which stands still.
         builder: (context, child) => Transform.translate(
-          offset: Offset(0, (1 - arrival.value) * widget.size.height),
-          child: Transform.rotate(angle: turn * arrival.value, child: child),
+          offset: Offset(-(1 - arrival.value) * away, 0),
+          child: child,
         ),
       ),
     );

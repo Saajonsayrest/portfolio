@@ -5,11 +5,9 @@ import 'package:flutter/material.dart';
 import '../../content/copy.dart';
 import '../../content/profile.dart';
 import '../../design/breakpoints.dart';
-import '../../design/motion.dart';
 import '../../design/shape.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
-import '../../widgets/pressable.dart';
 import '../../widgets/project_icon.dart';
 import '../../widgets/screen_shot.dart';
 
@@ -20,7 +18,7 @@ extension CaseShotSizes on Project {
 
   /// The share of the frame's width that the picture itself takes (see [PhoneBody] and
   /// [PosterShot]).
-  double get _share => posters ? 0.95 : 0.936;
+  double get _share => posters ? 0.976 : 0.936;
 
   /// Outer height of a frame of [width].
   double shotHeight(double width) => posters
@@ -41,33 +39,6 @@ extension CaseShotSizes on Project {
   String shotLabel(int index) =>
       '$name, screen ${index + 1} of ${screenshots.length}';
 }
-
-/// On a wide and tall window the screens in the header are cut by the edge of the block, and one
-/// phone stands whole beside the words further down. On every other window the header has all the
-/// screens whole, in a row to swipe, and the words below stand alone.
-bool showsScreensBeside(SiteLayout layout, Project project) =>
-    layout.isWide && layout.height >= 640 && project.screenshots.isNotEmpty;
-
-/// The screen that stands beside idea number [idea]. The first screens belong to the ideas in the
-/// same order. With fewer screens than ideas, neighbours share one.
-int screenBeside(int idea, {required int screens, required int ideas}) =>
-    screens >= ideas
-    ? idea
-    : (idea * screens ~/ ideas).clamp(0, screens - 1).toInt();
-
-/// The screens in the header of a wide window, [room] of them at most. When not all of them fit,
-/// the ones that do not stand beside the words come first, so a visitor sees as many as possible
-/// and the same one twice as little as possible.
-List<int> screensInHeader({
-  required int screens,
-  required int ideas,
-  required int room,
-}) => <int>[
-  if (screens > room)
-    for (var i = ideas; i < screens; i++) i,
-  for (var i = 0; i < screens; i++)
-    if (screens <= room || i < ideas) i,
-].take(room).toList();
 
 /// Width of the words and the pictures on this page. The coloured blocks stand a little inside the
 /// window, and what is on the plain page keeps the same left and right edge as what is in them.
@@ -209,93 +180,6 @@ class CutScreens extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// One phone that shows picture [shown]. A new one swipes in, the way an app opens its next page.
-/// With reduced motion it fades in. A click, a tap or Enter asks for the next picture.
-class SwipingScreen extends StatelessWidget {
-  const SwipingScreen({
-    required this.project,
-    required this.shown,
-    required this.width,
-    required this.onNext,
-    super.key,
-  });
-
-  final Project project;
-  final int shown;
-  final double width;
-  final VoidCallback onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduced = Motion.reduced(context);
-    final radius = project.shotRadius(width);
-    final count = project.screenshots.length;
-
-    Widget page(int i, Widget child) => reduced
-        ? AnimatedOpacity(
-            duration: Motion.fast,
-            opacity: i == shown ? 1 : 0,
-            child: child,
-          )
-        : AnimatedSlide(
-            duration: Motion.slow,
-            curve: Motion.standard,
-            offset: Offset((i - shown).toDouble(), 0),
-            child: child,
-          );
-
-    final phone = _Lifted(
-      radius: radius,
-      child: project.posters
-          // A poster has no phone around it, so the whole poster moves.
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: Stack(
-                children: <Widget>[
-                  for (var i = 0; i < count; i++)
-                    page(i, PosterShot(project.screenshots[i], width: width)),
-                ],
-              ),
-            )
-          : PhoneBody(
-              width: width,
-              ratio: project._ratio,
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  for (var i = 0; i < count; i++)
-                    page(i, ScreenPicture(project.screenshots[i])),
-                ],
-              ),
-            ),
-    );
-
-    if (count == 1) {
-      return Semantics(
-        container: true,
-        image: true,
-        label: project.shotLabel(shown),
-        child: phone,
-      );
-    }
-    return Semantics(
-      // On its own, or a screen reader would read the line under the phone as part of the button.
-      container: true,
-      child: Pressable(
-        onPressed: onNext,
-        semanticLabel: '${project.shotLabel(shown)}. ${CaseCopy.nextScreen}',
-        focusRadius: radius,
-        builder: (context, states) => AnimatedScale(
-          duration: Motion.fast,
-          curve: Motion.standard,
-          scale: states.pressed && !reduced ? 0.985 : 1,
-          child: phone,
-        ),
-      ),
     );
   }
 }

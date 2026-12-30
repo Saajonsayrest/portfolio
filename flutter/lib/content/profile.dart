@@ -7,7 +7,7 @@
 import 'site.dart';
 
 const List<String> summary = <String>[
-  'Mobile engineer since 2022, Flutter on top and native Kotlin underneath. Seven products across thirteen Google Play listings, one past 100,000 installs.',
+  'Mobile engineer since 2022, Flutter first, with React Native and native Kotlin when a project needs them. Ten products across seventeen Google Play listings, one past 100,000 installs.',
   'I lead mobile delivery for US clients out of Kathmandu, inside a twenty person team, across a twelve hour gap. Client meetings and demos happen on video, in English.',
   'I own the parts teams usually outsource. A forked native video player, subscription billing and the release pipeline itself. Before that, a national internet provider, where a bad release once stopped the support line. That is where the release discipline comes from.',
 ];
@@ -103,6 +103,7 @@ class Project {
     this.color,
     this.screenshots = const <String>[],
     this.cover = const <String>[],
+    this.posterShots = const <String>[],
     this.shotSize = (9, 16),
     this.posters = false,
   });
@@ -140,6 +141,10 @@ class Project {
   /// they are simply the first ones.
   final List<String> cover;
 
+  /// Site only. The poster cards of the Work page, the front one first: a title over a real screen.
+  /// Empty when the [screenshots] are store posters already.
+  final List<String> posterShots;
+
   /// Site only. Width and height in pixels of every picture in [screenshots], so a frame takes
   /// the exact shape of the picture and never shows it larger than its pixels allow.
   final (int, int) shotSize;
@@ -152,6 +157,32 @@ class Project {
 
   /// The pictures for a card or a tile, the best one first.
   List<String> get cardShots => cover.isEmpty ? screenshots : cover;
+
+  /// This project with its titled poster cards in place of the bare screens, so its own page shows
+  /// pictures the same way as the Work page. Itself where the screens are posters already.
+  Project get boards => posters || posterShots.isEmpty
+      ? this
+      : Project(
+          slug: slug,
+          name: name,
+          headline: headline,
+          context: context,
+          stack: stack,
+          period: period,
+          bullets: bullets,
+          tags: tags,
+          briefType: briefType,
+          link: link,
+          installs: installs,
+          status: status,
+          featured: featured,
+          icon: icon,
+          color: color,
+          screenshots: posterShots,
+          posterShots: posterShots,
+          shotSize: (900, 1600),
+          posters: true,
+        );
 }
 
 const List<Project> projects = <Project>[
@@ -176,6 +207,10 @@ const List<Project> projects = <Project>[
     screenshots: <String>[
       'assets/screenshots/wipray/home.webp',
       'assets/screenshots/wipray/explore.webp',
+    ],
+    posterShots: <String>[
+      'assets/posters/wipray-home.webp',
+      'assets/posters/wipray-explore.webp',
     ],
     shotSize: (1080, 2346),
     link: ProjectLink(
@@ -209,6 +244,10 @@ const List<Project> projects = <Project>[
     screenshots: <String>[
       'assets/screenshots/we-preach/home.webp',
       'assets/screenshots/we-preach/topics.webp',
+    ],
+    posterShots: <String>[
+      'assets/posters/we-preach-home.webp',
+      'assets/posters/we-preach-topics.webp',
     ],
     shotSize: (472, 1024),
     bullets: <String>[
@@ -249,6 +288,11 @@ const List<Project> projects = <Project>[
       'assets/screenshots/classic-tech/caro-tv-home.webp',
       'assets/screenshots/classic-tech/customer-home.webp',
     ],
+    posterShots: <String>[
+      'assets/posters/classic-customer.webp',
+      'assets/posters/classic-carotv.webp',
+      'assets/posters/classic-engine-customer.webp',
+    ],
     shotSize: (800, 1731),
     link: ProjectLink(
       'Classic Tech on Google Play',
@@ -273,11 +317,17 @@ const List<Project> projects = <Project>[
     icon: 'assets/icons/smartsikshya.png',
     color: 0xFF355C0D,
     // From Google Play on 2026-12-26. All seven listings have the same seven posters. The ones
-    // with names of teachers or pupils, or with children in the picture, are left out.
+    // with names of teachers or pupils, or with children in the picture, are left out. The home
+    // screen comes first: it is cut from a poster, with the names on it covered.
     screenshots: <String>[
-      'assets/screenshots/smartsikshya/homework.webp',
+      'assets/screenshots/smartsikshya/home.webp',
+      'assets/screenshots/smartsikshya/tasks.webp',
       'assets/screenshots/smartsikshya/exam-result.webp',
-      'assets/screenshots/smartsikshya/fees.webp',
+    ],
+    posterShots: <String>[
+      'assets/screenshots/smartsikshya/home.webp',
+      'assets/screenshots/smartsikshya/tasks.webp',
+      'assets/screenshots/smartsikshya/exam-result.webp',
     ],
     shotSize: (900, 1600),
     posters: true,
@@ -348,6 +398,11 @@ const List<Project> projects = <Project>[
       'assets/screenshots/jeewit-bachan/chapter.webp',
       'assets/screenshots/jeewit-bachan/library.webp',
     ],
+    posterShots: <String>[
+      'assets/posters/jeewit-home.webp',
+      'assets/posters/jeewit-chapter.webp',
+      'assets/posters/jeewit-library.webp',
+    ],
     shotSize: (1080, 1920),
     posters: true,
     link: ProjectLink(
@@ -368,6 +423,7 @@ const List<Project> projects = <Project>[
     context: 'Sulav Pay, consumer fintech, Nepal',
     stack: <String>['Flutter', 'Riverpod', 'LocalAuth', 'AES'],
     period: '2022 to 2023',
+    installs: '5,000+',
     icon: 'assets/icons/ncash.png',
     color: 0xFF102340,
     // From the N-Cash Wallet (Nepal) store listing on 2026-12-26. The leftover of a person's name
@@ -379,6 +435,10 @@ const List<Project> projects = <Project>[
     ],
     shotSize: (1080, 1920),
     posters: true,
+    link: ProjectLink(
+      'NCash on Google Play',
+      'https://play.google.com/store/apps/details?id=np.com.ncash',
+    ),
     bullets: <String>[
       'A year of new features and fixes on a live wallet. QR payments and the transaction flow, for a market where most users had never held a banking app before.',
       'AES encrypted payloads over a typed Retrofit layer, credentials held behind device authentication. Build configuration and asset work brought the app size down far enough to run on cheap hardware.',
@@ -387,6 +447,196 @@ const List<Project> projects = <Project>[
     briefType: 'payments',
   ),
 ];
+
+/// Family Home has a block on the Work page and no page of its own yet, so it is not in [projects].
+/// Only what its public store listing says, read on 2026-12-30. A page of its own needs the client's
+/// yes and Sajon's words on what they did.
+const Project familyHome = Project(
+  slug: 'family-home',
+  name: 'FHCB Affiliate POS',
+  headline: 'Book orders for affiliates',
+  context: 'Family Home Christian Books',
+  stack: <String>['Flutter'],
+  period: '2026',
+  icon: 'assets/icons/fhcb-affiliate-pos.png',
+  color: 0xFF2449B8,
+  screenshots: <String>[
+    'assets/screenshots/family-home/order.webp',
+    'assets/screenshots/family-home/orders.webp',
+    'assets/screenshots/family-home/items.webp',
+  ],
+  posterShots: <String>[
+    'assets/posters/family-order.webp',
+    'assets/posters/family-orders.webp',
+    'assets/posters/family-items.webp',
+  ],
+  shotSize: (1080, 1920),
+  posters: true,
+  link: ProjectLink(
+    'FHCB Affiliate POS on Google Play',
+    'https://play.google.com/store/apps/details?id=com.familyhome.mobile',
+  ),
+  bullets: <String>[],
+  tags: <String>['flutter'],
+  briefType: 'new-app',
+);
+
+/// The Work page shows each Classic Tech product on a block of its own. Classic Tech and NNET are
+/// two flavours of one native Kotlin app and share one. The other three are separate Flutter apps
+/// (Sajon, 2026-12-30). The case study of the job still shows all of them together.
+const List<Project> classicBlocks = <Project>[
+  Project(
+    slug: 'classic-tech',
+    name: 'Classic Tech',
+    headline: 'Customer app of a national internet provider',
+    context: 'Classic Tech, Nepal’s fifth largest ISP',
+    stack: <String>['Kotlin'],
+    period: '2023 to 2026',
+    icon: 'assets/icons/classic-tech.png',
+    color: 0xFF13753D,
+    screenshots: <String>['assets/screenshots/classic-tech/customer-home.webp'],
+    posterShots: <String>[
+      'assets/posters/classic-customer.webp',
+      'assets/posters/classic-payment.webp',
+    ],
+    shotSize: (800, 1731),
+    bullets: <String>[],
+    tags: <String>['kotlin'],
+    briefType: 'release',
+  ),
+  Project(
+    slug: 'classic-engine',
+    name: 'Classic Engine',
+    headline: 'Staff app of a national internet provider',
+    context: 'Classic Tech',
+    stack: <String>['Flutter'],
+    period: '2023 to 2026',
+    icon: 'assets/icons/classic-engine.png',
+    color: 0xFF23402F,
+    screenshots: <String>[
+      'assets/screenshots/classic-tech/classic-engine-ticket.webp',
+    ],
+    posterShots: <String>[
+      'assets/posters/classic-engine-customer.webp',
+      'assets/posters/classic-engine-close.webp',
+    ],
+    shotSize: (800, 1731),
+    bullets: <String>[],
+    tags: <String>['flutter'],
+    briefType: 'release',
+  ),
+  Project(
+    slug: 'caro-tv-nepal',
+    name: 'Caro TV',
+    headline: 'Live TV on phones and set-top boxes',
+    context: 'Classic Tech',
+    stack: <String>['Flutter'],
+    period: '2023 to 2026',
+    icon: 'assets/icons/caro-tv.png',
+    color: 0xFF17552C,
+    screenshots: <String>['assets/screenshots/classic-tech/caro-tv-home.webp'],
+    posterShots: <String>[
+      'assets/posters/classic-carotv.webp',
+      'assets/posters/classic-player.webp',
+    ],
+    shotSize: (800, 1731),
+    bullets: <String>[],
+    tags: <String>['flutter'],
+    briefType: 'release',
+  ),
+  Project(
+    slug: 'dealer-partner',
+    name: 'Dealer Partner',
+    headline: 'Referral and commission app',
+    context: 'Classic Tech',
+    stack: <String>['Flutter'],
+    period: '2023 to 2026',
+    icon: 'assets/icons/dealer-partner.png',
+    color: 0xFF1C6E46,
+    screenshots: <String>['assets/posters/classic-dealer-home.webp'],
+    posterShots: <String>[
+      'assets/posters/classic-dealer-home.webp',
+      'assets/posters/classic-dealer-rewards.webp',
+    ],
+    shotSize: (800, 1731),
+    bullets: <String>[],
+    tags: <String>['flutter'],
+    briefType: 'release',
+  ),
+];
+
+/// The apps whose icons stand on a block of the Work page.
+List<PlayListing> blockListings(Project project) => <PlayListing>[
+  for (final listing in playListings)
+    if (switch (project.slug) {
+      'classic-tech' => listing.id == 'classic-tech' || listing.id == 'nnet',
+      'classic-engine' ||
+      'caro-tv-nepal' ||
+      'dealer-partner' => listing.id == project.slug,
+      _ => listing.project == project.slug,
+    })
+      listing,
+];
+
+/// One school's listing of SmartSikshya on Google Play.
+class SchoolApp {
+  const SchoolApp(this.name, this.package, this.icon);
+
+  final String name;
+  final String package;
+  final String icon;
+
+  String get url => 'https://play.google.com/store/apps/details?id=$package';
+}
+
+/// The seven listings, by their names on Google Play, read on 2026-12-30. The first is the shared
+/// app, which many schools use. The other six carry the school's own name.
+const List<SchoolApp> schoolApps = <SchoolApp>[
+  SchoolApp(
+    'SmartSikshya',
+    'com.smartsikshyav2.app',
+    'assets/icons/school-smartsikshya.webp',
+  ),
+  SchoolApp(
+    'Dibya Deep Jyoti Kinderworld',
+    'com.smartsoft.smartsikshya.dibya_deep_jyoti',
+    'assets/icons/school-dibyadeep.webp',
+  ),
+  SchoolApp(
+    'Genius English School',
+    'com.smartsoft.smartsikshya.genius_english_school',
+    'assets/icons/school-geniusenglish.webp',
+  ),
+  SchoolApp(
+    'Kanchan Secondary Eng. School',
+    'com.smartsoft.smartsikshya.kanchan',
+    'assets/icons/school-kanchan.webp',
+  ),
+  SchoolApp(
+    'Mount Everest School',
+    'com.smartsoft.smartsikshya.mount_everest',
+    'assets/icons/school-mteverest.webp',
+  ),
+  SchoolApp(
+    'Vidhyananda Public School',
+    'com.smartsoft.smartsikshya.vidhyananda_public_school',
+    'assets/icons/school-vidhyananda.webp',
+  ),
+  SchoolApp(
+    'Vidhyodaya Eng. Sec. School',
+    'com.smartsoft.smartsikshya.vidhyodaya_school',
+    'assets/icons/school-vidhyodaya.webp',
+  ),
+];
+
+/// Where the block of [project] leads: its own page, or its store page when it has none.
+String blockHref(Project project) => switch (project.slug) {
+  'family-home' => '/apps/fhcb-affiliate-pos/',
+  'classic-engine' ||
+  'caro-tv-nepal' ||
+  'dealer-partner' => '/apps/${project.slug}/',
+  _ => project.path,
+};
 
 /// The project with this slug, or null.
 Project? projectBySlug(String slug) {
@@ -402,6 +652,12 @@ Project? projectBySlug(String slug) {
 List<Project> get featuredProjects =>
     projects.where((project) => project.featured).toList();
 
+/// The store pages that belong to [project], in the order of [playListings].
+List<PlayListing> listingsOf(Project project) => <PlayListing>[
+  for (final listing in playListings)
+    if (listing.project == project.slug) listing,
+];
+
 class PlayListing {
   const PlayListing({
     required this.name,
@@ -409,7 +665,19 @@ class PlayListing {
     required this.url,
     required this.note,
     required this.icon,
+    required this.project,
+    this.appStore,
   });
+
+  /// Site only. Its page on the App Store, found with Apple's search on 2026-12-30.
+  final String? appStore;
+
+  /// Site only. The screen of this app, with the ways to its stores.
+  String get path => '/apps/$id/';
+  String get id => name.toLowerCase().replaceAll(' ', '-');
+
+  /// Site only. The slug of the project it belongs to.
+  final String project;
 
   final String name;
   final String installs;
@@ -425,6 +693,16 @@ const List<PlayListing> playListings = <PlayListing>[
     url: 'https://play.google.com/store/apps/details?id=com.classic.np.app',
     note: 'Customer support app, native Kotlin',
     icon: 'assets/icons/classic-tech.png',
+    project: 'classic-tech',
+  ),
+  // The same customer app built for the second internet brand. Read on Google Play on 2026-12-30.
+  PlayListing(
+    name: 'NNET',
+    installs: '50+',
+    url: 'https://play.google.com/store/apps/details?id=com.nnet.np.app',
+    note: 'The customer app as a second internet brand, native Kotlin',
+    icon: 'assets/icons/nnet.png',
+    project: 'classic-tech',
   ),
   PlayListing(
     name: 'Classic Engine',
@@ -432,6 +710,25 @@ const List<PlayListing> playListings = <PlayListing>[
     url: 'https://play.google.com/store/apps/details?id=com.classic.np.engine',
     note: 'Staff app, Flutter, migrated from React Native',
     icon: 'assets/icons/classic-engine.png',
+    project: 'classic-tech',
+  ),
+  // NCash, Luminate and FHCB Affiliate POS are not in the CV. Read on Google Play on 2026-12-30.
+  PlayListing(
+    name: 'NCash',
+    installs: '5,000+',
+    url: 'https://play.google.com/store/apps/details?id=np.com.ncash',
+    note: 'Digital wallet, Flutter',
+    icon: 'assets/icons/ncash.png',
+    project: 'ncash',
+  ),
+  PlayListing(
+    name: 'Luminate',
+    installs: '1,000+',
+    url: 'https://play.google.com/store/apps/details?id=com.luminate',
+    note: 'Audiobooks and podcasts, React Native',
+    icon: 'assets/icons/luminate.png',
+    project: 'luminate',
+    appStore: 'https://apps.apple.com/us/app/luminate-world/id6444903225',
   ),
   PlayListing(
     name: 'Caro TV Nepal',
@@ -439,6 +736,8 @@ const List<PlayListing> playListings = <PlayListing>[
     url: 'https://play.google.com/store/apps/details?id=com.classic.np.app.carotv',
     note: 'Live TV, Flutter',
     icon: 'assets/icons/caro-tv.png',
+    project: 'classic-tech',
+    appStore: 'https://apps.apple.com/us/app/caro-tv-nepal/id6775728087',
   ),
   PlayListing(
     name: 'Dealer Partner',
@@ -446,6 +745,8 @@ const List<PlayListing> playListings = <PlayListing>[
     url: 'https://play.google.com/store/apps/details?id=com.classic.partner.np.app',
     note: 'Referral and commission app, Flutter',
     icon: 'assets/icons/dealer-partner.png',
+    project: 'classic-tech',
+    appStore: 'https://apps.apple.com/us/app/dealer-partner/id6451312686',
   ),
   PlayListing(
     name: 'WiPray',
@@ -453,6 +754,8 @@ const List<PlayListing> playListings = <PlayListing>[
     url: 'https://play.google.com/store/apps/details?id=com.wipray.mobile',
     note: 'Faith social platform, Flutter',
     icon: 'assets/icons/wipray.png',
+    project: 'wipray',
+    appStore: 'https://apps.apple.com/us/app/wipray/id6751246750',
   ),
   PlayListing(
     name: 'Jeewit Bachan',
@@ -460,6 +763,8 @@ const List<PlayListing> playListings = <PlayListing>[
     url: 'https://play.google.com/store/apps/details?id=com.jeewit.bachan',
     note: 'Devotional audiobooks, React Native',
     icon: 'assets/icons/jeewit-bachan.png',
+    project: 'jeewit-bachan',
+    appStore: 'https://apps.apple.com/us/app/jeewit-bachan/id1535324959',
   ),
   PlayListing(
     name: 'SmartSikshya',
@@ -467,6 +772,17 @@ const List<PlayListing> playListings = <PlayListing>[
     url: 'https://play.google.com/store/apps/developer?id=SmartSoft+Network',
     note: 'School platform, six school brands plus the base app, Flutter',
     icon: 'assets/icons/smartsikshya.png',
+    project: 'smartsikshya',
+  ),
+  PlayListing(
+    name: 'FHCB Affiliate POS',
+    // The store still says "1+", so no number yet.
+    installs: 'new in 2026',
+    url: 'https://play.google.com/store/apps/details?id=com.familyhome.mobile',
+    note: 'Book orders for affiliates, Flutter',
+    icon: 'assets/icons/fhcb-affiliate-pos.png',
+    // No page of its own yet.
+    project: 'family-home',
   ),
 ];
 
@@ -477,6 +793,7 @@ class Service {
     required this.body,
     required this.briefType,
     required this.proof,
+    required this.apps,
     required this.stack,
   });
 
@@ -491,6 +808,10 @@ class Service {
   /// Site only. Slugs of the projects where the work was done, in the order they are shown.
   final List<String> proof;
 
+  /// Site only. Every app where the work was done, as `PlayListing.id`, or the slug of a project
+  /// that is not in a store yet.
+  final List<String> apps;
+
   /// Site only. Words that already appear in this service's text or in `skills`.
   final List<String> stack;
 }
@@ -499,9 +820,19 @@ const List<Service> services = <Service>[
   Service(
     id: 'flutter-apps',
     title: 'Flutter apps, iOS and Android from one codebase',
-    body: 'From a scoped brief to two store listings. Riverpod or Bloc, clean architecture, tested. Seven products of mine are public on Google Play, thirteen listings in all.',
+    body: 'From a scoped brief to two store listings. Riverpod or Bloc, clean architecture, tested. Ten products I worked on are public on Google Play, seventeen listings in all.',
     briefType: 'new-app',
     proof: <String>['smartsikshya', 'we-preach'],
+    apps: <String>[
+      'smartsikshya',
+      'we-preach',
+      'wipray',
+      'ncash',
+      'classic-engine',
+      'caro-tv-nepal',
+      'dealer-partner',
+      'fhcb-affiliate-pos',
+    ],
     stack: <String>['Flutter', 'Riverpod', 'Bloc', 'Clean architecture'],
   ),
   Service(
@@ -510,6 +841,7 @@ const List<Service> services = <Service>[
     body: 'Two full migrations shipped, one of them alone, on live apps with no quiet release window. Feature by feature, never a big-bang switch.',
     briefType: 'migration',
     proof: <String>['wipray', 'classic-tech'],
+    apps: <String>['wipray', 'classic-engine'],
     stack: <String>['React Native', 'Flutter'],
   ),
   Service(
@@ -518,6 +850,13 @@ const List<Service> services = <Service>[
     body: 'Native player modules behind Flutter platform channels. Adaptive HLS, background audio, Picture-in-Picture, media session controls, playback state that survives a lifecycle change.',
     briefType: 'media',
     proof: <String>['we-preach', 'wipray'],
+    apps: <String>[
+      'we-preach',
+      'wipray',
+      'caro-tv-nepal',
+      'luminate',
+      'jeewit-bachan',
+    ],
     stack: <String>[
       'Kotlin',
       'ExoPlayer',
@@ -532,6 +871,7 @@ const List<Service> services = <Service>[
     body: 'StoreKit and Play Billing with account bound entitlement checked server side. QR payments and wallet flows built for users who had never held a banking app.',
     briefType: 'payments',
     proof: <String>['wipray', 'ncash'],
+    apps: <String>['wipray', 'ncash', 'classic-tech'],
     stack: <String>['StoreKit', 'Play Billing', 'QR payments'],
   ),
   Service(
@@ -539,7 +879,20 @@ const List<Service> services = <Service>[
     title: 'Release engineering',
     body: 'GitHub Actions, Fastlane, code signing, TestFlight and Play Console, staged rollouts, Crashlytics. The pipeline is owned, not borrowed.',
     briefType: 'release',
-    proof: <String>['classic-tech'],
+    // Two, so the block of the Services page still fits a phone.
+    proof: <String>['classic-tech', 'smartsikshya'],
+    apps: <String>[
+      'classic-tech',
+      'nnet',
+      'classic-engine',
+      'caro-tv-nepal',
+      'dealer-partner',
+      'smartsikshya',
+      'wipray',
+      'luminate',
+      'jeewit-bachan',
+      'fhcb-affiliate-pos',
+    ],
     stack: <String>[
       'GitHub Actions',
       'Fastlane',
@@ -554,6 +907,7 @@ const List<Service> services = <Service>[
     body: 'One codebase, many signed apps. Six school brands and two ISP brands ship this way today, with a script instead of a hand edit per brand.',
     briefType: 'new-app',
     proof: <String>['smartsikshya', 'classic-tech'],
+    apps: <String>['smartsikshya', 'classic-tech', 'nnet'],
     stack: <String>['Build flavours', 'Flutter', 'Kotlin'],
   ),
 ];

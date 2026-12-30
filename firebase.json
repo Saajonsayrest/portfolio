@@ -1,8 +1,7 @@
 {
   "hosting": {
-    "public": "flutter/build/web",
+    "public": "flutter/build/flutter_only",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "cleanUrls": true,
     "trailingSlash": true,
     "redirects": [
       { "source": "/research", "destination": "/about/", "type": 301 },
@@ -10,39 +9,21 @@
       { "source": "/work/audiobooks", "destination": "/work/luminate/", "type": 301 },
       { "source": "/work/audiobooks/", "destination": "/work/luminate/", "type": 301 }
     ],
+    "rewrites": [{ "source": "**", "destination": "/index.html" }],
     "headers": [
       {
         "source": "**",
         "headers": [
           { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
-          { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" },
+          { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" },
           { "key": "X-Content-Type-Options", "value": "nosniff" },
-          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+          { "key": "Cache-Control", "value": "public, max-age=300" }
         ]
-      },
-      {
-        "source": "**/*.html",
-        "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }]
-      },
-      {
-        "source": "**/",
-        "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }]
-      },
-      {
-        "source": "**/*.frag",
-        "headers": [{ "key": "Content-Type", "value": "application/octet-stream" }]
-      },
-      {
-        "source": "**/*.@(js|mjs|wasm|json|frag)",
-        "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }]
       },
       {
         "source": "assets/assets/**",
         "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }]
-      },
-      {
-        "source": "assets/fonts/**",
-        "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
       },
       {
         "source": "canvaskit/**",

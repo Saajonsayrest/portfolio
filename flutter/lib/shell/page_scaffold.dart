@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, ScrollCacheExtent;
 
+import '../design/motion.dart';
 import 'footer.dart';
+import 'glide.dart';
 import 'scroll_memory.dart';
 
 /// The scrolling frame every page sits in: the page's sections, then the footer pinned to the
@@ -26,7 +28,7 @@ class PageScaffold extends StatefulWidget {
 
 class _PageScaffoldState extends State<PageScaffold> {
   late final ScrollMemory? _memory = ScrollMemoryScope.maybeOf(context);
-  late final ScrollController _controller = ScrollController(
+  late final GlideController _controller = GlideController(
     initialScrollOffset: _memory?.takeStartOffset() ?? 0,
   );
 
@@ -79,16 +81,20 @@ class _PageScaffoldState extends State<PageScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    return CustomScrollView(
-      controller: _controller,
-      scrollCacheExtent: ScrollCacheExtent.pixels(_ahead),
-      slivers: <Widget>[
-        SliverList(delegate: SliverChildListDelegate(widget.children)),
-        const SliverFillRemaining(
-          hasScrollBody: false,
-          child: Align(alignment: Alignment.bottomCenter, child: Footer()),
-        ),
-      ],
+    return Listener(
+      onPointerSignal: (event) =>
+          _controller.note(event, still: Motion.reduced(context)),
+      child: CustomScrollView(
+        controller: _controller,
+        scrollCacheExtent: ScrollCacheExtent.pixels(_ahead),
+        slivers: <Widget>[
+          SliverList(delegate: SliverChildListDelegate(widget.children)),
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Align(alignment: Alignment.bottomCenter, child: Footer()),
+          ),
+        ],
+      ),
     );
   }
 }

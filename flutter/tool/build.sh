@@ -10,8 +10,14 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 # Start empty, so a page that has a new address does not stay in the build at its old one.
 rm -rf "$OUT"
 
-echo "== flutter build web"
-flutter build web --wasm --release --no-web-resources-cdn --strip-wasm
+echo "== flutter build web: the live phone of /services/"
+flutter build web --wasm --release --no-web-resources-cdn --strip-wasm --target lib/main_demo.dart
+# A debugging file that Flutter adds since 3.50. No visitor needs it.
+rm -f "$OUT/flutter.js.map"
+# Engine files that no browser of ours is ever sent: the unfinished next engine, the trial text
+# engine, and the name tables for debugging.
+rm -rf "$OUT"/canvaskit/wimp* "$OUT"/canvaskit/*webparagraph*
+find "$OUT/canvaskit" -name '*.symbols' -delete
 
 echo "== prerender"
 dart run tool/prerender.dart
@@ -47,7 +53,19 @@ for font in assets/fonts/*.ttf; do
   grep -q "href=\"assets/$font\"" "$OUT/index.html" || fail "index.html does not preload $font"
 done
 
-# The custom loader kept the settings that matter, and no service worker is registered.
+# The pages are HTML. Their scripts and every picture they name are in the build.
+for f in site.js brief.js demo.js; do [ -f "$OUT/$f" ] || fail "$f is missing"; done
+grep -q 'src="brief.js"' "$OUT/contact/index.html" || fail "the form of Contact has no script"
+grep -q 'src="demo.js"' "$OUT/services/index.html" || fail "the phone of Services has no script"
+# web/demo.js puts "-night" into the names of the demo pictures itself.
+for f in "$OUT"/shots/demo-*.webp; do
+  case "$f" in *-night.webp) ;; *) [ -f "${f%.webp}-night.webp" ] || fail "$f has no picture for the night" ;; esac
+done
+while IFS= read -r picture; do
+  [ -f "$OUT$picture" ] || fail "a page shows $picture, which is not in the build"
+done < <(find "$OUT" -name '*.html' -exec grep -ohE '/shots/[a-z0-9-]+\.webp' {} + | sort -u)
+
+# The start of the app kept the settings that matter, and no service worker is registered.
 grep -q 'hostElement' "$OUT/flutter_bootstrap.js" || fail "flutter_bootstrap.js lost hostElement"
 grep -q 'fontFallbackBaseUrl' "$OUT/flutter_bootstrap.js" || fail "flutter_bootstrap.js lost fontFallbackBaseUrl"
 # The loader code inside the file mentions service workers. Only a settings object passed to load() registers one.
@@ -79,8 +97,19 @@ for img in "$OUT"/og/*.png; do
   [ "$(wc -c < "$img" | tr -d ' ')" -le $((300 * 1024)) ] || fail "$img is over 300 KB"
 done
 
-echo "== sizes (budget: wasm path before first frame, compressed, 3.5 MB; fonts 500 KB)"
 gz() { gzip -c "$1" | wc -c | tr -d ' '; }
+
+echo "== the first screen of Home (budget: 300 KB)"
+first=0
+for f in index.html site.js assets/assets/fonts/Anybody-Variable.ttf assets/assets/fonts/Figtree-Variable.ttf \
+  assets/assets/photo/cover.webp; do
+  g=$(gz "$OUT/$f"); first=$((first + g))
+  printf '  %-44s %9s gzip\n' "$f" "$g"
+done
+printf '  together: %d KB\n' $((first / 1024))
+[ "$first" -le $((300 * 1024)) ] || fail "the first screen is over 300 KB"
+
+echo "== the live phone, fetched on Services after the page (budget: compressed, 3.5 MB; fonts 500 KB)"
 total=0
 for f in main.dart.wasm main.dart.mjs skwasm.wasm skwasm.js flutter.js flutter_bootstrap.js; do
   case "$f" in

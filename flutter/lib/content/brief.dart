@@ -180,6 +180,43 @@ class Brief {
   );
 }
 
+/// The words and the limits for web/brief.js, which writes the same brief on the page. The page
+/// carries them, so no word stands in the script. test/brief_script_test.dart compares the two.
+Map<String, Object> get briefForScript => <String, Object>{
+  'types': <String, String>{
+    for (final (id, label) in ContactCopy.types) id: label,
+  },
+  'errors': <String, String>{
+    'types': ContactCopy.errorType,
+    'platform': ContactCopy.errorPlatform,
+    'timeline': ContactCopy.errorTimeline,
+    'budget': ContactCopy.errorBudget,
+    'short': ContactCopy.errorMessageShort,
+    'long': ContactCopy.errorMessageLong,
+    'name': ContactCopy.errorName,
+    'link': ContactCopy.errorLink,
+  },
+  'labels': <String, String>{
+    'subject': ContactCopy.subjectPrefix,
+    'needs': ContactCopy.briefNeeds,
+    'platform': ContactCopy.briefPlatform,
+    'timeline': ContactCopy.briefTimeline,
+    'budget': ContactCopy.briefBudget,
+    'about': ContactCopy.briefAbout,
+    'name': ContactCopy.briefName,
+    'link': ContactCopy.briefLink,
+  },
+  'email': site.email,
+  'whatsapp': site.whatsappUrl,
+  'longBody': ContactCopy.briefLongBody,
+  'copied': ContactCopy.copied,
+  'notYet': ContactCopy.reviewNotYet,
+  'min': Brief.messageMin,
+  'max': Brief.messageMax,
+  'mailtoLimit': kMailtoLimit,
+  'whatsappLimit': kWhatsappLimit,
+};
+
 /// True for `https://example.com/a`, `http://example.com`, and `example.com/a` with no scheme.
 /// No spaces, a host with a dot, and a web scheme.
 bool looksLikeWebAddress(String text) {

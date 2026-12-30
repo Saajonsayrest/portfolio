@@ -24,7 +24,7 @@ class XrayEntry {
 abstract final class Xray {
   // The shell, on every page.
   static const XrayEntry topBar = XrayEntry(
-    'TopBar › BarGlass › Wordmark › Text',
+    'TopBar › BarGlass › BarPiece › Wordmark',
     'shell/top_bar.dart',
   );
   static const XrayEntry bottomBar = XrayEntry(
@@ -32,7 +32,7 @@ abstract final class Xray {
     'shell/bottom_bar.dart',
   );
   static const XrayEntry footer = XrayEntry(
-    'Footer › GroundBlock › TextLink › FlutterTile',
+    'Footer › GroundBlock › TextLink › Text',
     'shell/footer.dart',
   );
 
@@ -41,24 +41,16 @@ abstract final class Xray {
     'HeroSection › GroundBlock › StretchTitle › AppReel',
     'pages/home/hero_section.dart',
   );
-  static const XrayEntry proof = XrayEntry(
-    'PlayGrid › Reveal › SiteLink › AppIcon',
-    'pages/home/play_grid.dart',
-  );
-  static const XrayEntry homeWork = XrayEntry(
-    'WorkSection › ProjectBlock › GroundBlock › StretchTitle',
-    'pages/home/work_section.dart',
-  );
   static const XrayEntry homeServices = XrayEntry(
-    'ServicesSection › _ServiceRow › SiteLink › ProjectIcon',
+    'ServicesSection › _ServiceRow › AppChip',
     'pages/home/services_section.dart',
   );
   static const XrayEntry homeAbout = XrayEntry(
-    'AboutSection › GroundBlock › StretchTitle',
+    'AboutSection › GroundBlock › GlassPour',
     'pages/home/about_section.dart',
   );
   static const XrayEntry cta = XrayEntry(
-    'CtaBand › GroundBlock › StretchTitle › CopyButton',
+    'CtaBand › GroundBlock › StretchTitle › RingingPhone',
     'pages/shared/cta_band.dart',
   );
 
@@ -68,21 +60,21 @@ abstract final class Xray {
     'pages/work/work_page.dart',
   );
   static const XrayEntry workTiles = XrayEntry(
-    'AnimatedSize › AnimatedSwitcher › Reveal › ProjectTile',
-    'pages/work/work_page.dart',
+    'ProjectBlocks › ProjectBlock › StoreIcons › WorkPhones',
+    'pages/home/work_section.dart',
   );
   static const XrayEntry playTable = XrayEntry(
-    'PlayTable › SiteLink › ListingIcon',
+    'PlayTable › SiteLink › GlassDrop',
     'pages/work/play_table.dart',
   );
 
   // A case study.
   static const XrayEntry caseHeader = XrayEntry(
-    'CaseHeader › GroundBlock › CaseTitle › CaseButton',
+    'CaseHeader › GroundBlock › _Screens › CaseButton',
     'pages/case_study/case_header.dart',
   );
   static const XrayEntry caseDid = XrayEntry(
-    'CaseWork › StickyBox › SwipingScreen',
+    'CaseWork › Heading › Wrap',
     'pages/case_study/case_work.dart',
   );
   static const XrayEntry caseBuilt = XrayEntry(
@@ -90,8 +82,8 @@ abstract final class Xray {
     'pages/case_study/case_work.dart',
   );
   static const XrayEntry caseScreens = XrayEntry(
-    'CaseShot › PhoneShot › PhoneBody',
-    'pages/case_study/case_screens.dart',
+    '_Screens › Alive › CaseShot',
+    'pages/case_study/case_header.dart',
   );
   static const XrayEntry caseNeed = XrayEntry(
     'CaseNeed › GroundBlock › CaseButton',
@@ -183,8 +175,6 @@ abstract final class Xray {
     bottomBar,
     footer,
     hero,
-    proof,
-    homeWork,
     homeServices,
     homeAbout,
     cta,

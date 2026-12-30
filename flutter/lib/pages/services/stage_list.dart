@@ -8,6 +8,7 @@ import '../../content/profile.dart';
 import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
+import '../../widgets/glass_drop.dart';
 import '../../widgets/stretch_title.dart';
 import 'stage_tabs.dart';
 import 'stage_tour.dart';
@@ -100,6 +101,36 @@ class _StageListState extends State<StageList>
   double _openOf(int i) =>
       _from[i] + (_to[i] - _from[i]) * Motion.standard.transform(_move.value);
 
+  /// The name the mouse is on.
+  int? _over;
+
+  void _enter(int i) => setState(() => _over = i);
+
+  void _leave(int i) {
+    if (_over == i) {
+      setState(() => _over = null);
+    }
+  }
+
+  /// The box of the drop of glass under name [i], when the picked one is open.
+  Rect _dropFor(int i, double pickedRow, double open) {
+    final picked = widget.model.value;
+    final own = i == picked;
+    final height = own ? pickedRow : widget.row;
+    final top =
+        widget.row * i + (i > picked ? pickedRow - widget.row + open : 0);
+    final words =
+        _Name.widthOf(
+          stageName(services[i]),
+          size: widget.nameSize,
+          room: widget.width,
+        ) *
+        (own ? 1 : StageList.rest);
+    const side = 20.0;
+    // Between two names there stays a little air.
+    return Rect.fromLTRB(-side, top + 2, words + side, top + height - 2);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -149,6 +180,16 @@ class _StageListState extends State<StageList>
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
+          // The same drop as in the bars. It goes from name to name with the mouse.
+          Positioned.fill(
+            child: SlidingDrop(
+              to: switch (_over) {
+                final over? => _dropFor(over, pickedRow, open),
+                null => null,
+              },
+              drop: GlassDrop.on(context.colors, radius: 28),
+            ),
+          ),
           Positioned(
             left: 0,
             right: 0,
@@ -160,17 +201,22 @@ class _StageListState extends State<StageList>
               sortKey: const OrdinalSortKey(0),
               child: StageTabs(
                 model: widget.model,
-                tab: (context, service, picked, states) => SizedBox(
-                  height: pickedRow,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: _Name(
-                      stageName(service),
-                      size: widget.nameSize,
-                      width: width,
-                      picked: picked,
-                      active: states.active,
-                      model: widget.model,
+                tab: (context, service, picked, states) => MouseRegion(
+                  opaque: false,
+                  onEnter: (_) => _enter(services.indexOf(service)),
+                  onExit: (_) => _leave(services.indexOf(service)),
+                  child: SizedBox(
+                    height: pickedRow,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _Name(
+                        stageName(service),
+                        size: widget.nameSize,
+                        width: width,
+                        picked: picked,
+                        active: states.active,
+                        model: widget.model,
+                      ),
                     ),
                   ),
                 ),
@@ -251,6 +297,32 @@ class _Name extends StatelessWidget {
   final StageModel model;
 
   static const double _widest = 88;
+
+  /// How wide [text] is drawn when it is the picked one.
+  static double widthOf(
+    String text, {
+    required double size,
+    required double room,
+  }) {
+    final fit = fitLine(text, room: room, size: size, widest: _widest);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: displayStyle(
+          size: math.min(size, fit.size),
+          stretch: fit.stretch,
+          weight: 720,
+          // Only measured, never drawn.
+          color: SiteColors.ink,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
 
   @override
   Widget build(BuildContext context) {

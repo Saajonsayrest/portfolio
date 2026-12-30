@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -5,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
-import '../platform/dom.dart';
 import 'heading.dart';
 import 'reveal.dart';
 
@@ -83,13 +83,7 @@ class _StretchTitleState extends State<StretchTitle>
       return;
     }
     _hasOpened = true;
-    _open.value = 0;
-    // The static page may still cover the app. The title waits, so the visitor sees it open.
-    onceAppShown(() {
-      if (mounted) {
-        _open.forward();
-      }
-    });
+    unawaited(_open.forward(from: 0));
   }
 
   @override

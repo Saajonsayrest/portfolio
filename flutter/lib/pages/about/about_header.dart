@@ -19,8 +19,7 @@ import 'depth.dart';
 import 'phone_fan.dart';
 
 /// The top of About: his name in huge letters, one sentence with two buttons, and under them his
-/// own phone with the real apps he built around it. The phones come out of the lower edge of the
-/// block, which cuts them.
+/// own phone with the real apps he built beside it, all of them whole.
 class AboutHeader extends StatelessWidget {
   const AboutHeader({super.key});
 
@@ -52,22 +51,7 @@ class AboutHeader extends StatelessWidget {
         ? width / 4.3
         : math.min(width / 5.2, flat ? 96.0 : math.max(110.0, full * 0.25));
     final inRow = !large && width >= 760;
-    final say = inRow ? 56.0 : _Say.heightFor(context, width: width);
     final above = size * 0.12 + (layout.isCompact ? 8 : 12);
-    final below = layout.isCompact ? 24.0 : 32.0;
-    // The phones take what is left of the window.
-    final left =
-        full -
-        top -
-        size * 0.98 * (narrow ? 2 : 1) -
-        above -
-        say -
-        below -
-        layout.bottomBarHeight * 0.4;
-    final double fan = left.clamp(
-      layout.isCompact ? 290.0 : (flat ? 250.0 : 340.0),
-      math.min(620.0, math.max(300.0, block * (block < 600 ? 0.8 : 0.54))),
-    );
     return XrayLabel(
       entry: Xray.aboutHeader,
       child: GroundBlock(
@@ -94,8 +78,14 @@ class AboutHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              SizedBox(height: below),
-              PhoneFan(size: Size(block, fan)),
+              SizedBox(height: layout.isCompact ? 32 : 48),
+              PhoneFan(
+                width: block,
+                margin: layout.isCompact ? 10 : margin,
+                // On a flat window a phone is never higher than the window.
+                most: math.min(300, layout.height * 0.4),
+              ),
+              SizedBox(height: fluid(layout.width, 36, 72)),
             ],
           ),
         ),
@@ -133,24 +123,6 @@ class _Say extends StatelessWidget {
       height: 1.3,
       fontVariations: const <FontVariation>[FontVariation('wght', 560)],
     );
-  }
-
-  /// Its height in [width], before it is laid out.
-  static double heightFor(BuildContext context, {required double width}) {
-    final painter = TextPainter(
-      text: TextSpan(text: AboutCopy.cover, style: _style(context)),
-      textScaler: MediaQuery.textScalerOf(context),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: math.max(0, width));
-    final height = painter.height;
-    painter.dispose();
-    final small = _isTiny(context);
-    final button = small ? 48.0 : 56.0;
-    // With larger text the second button goes under the first one.
-    final buttons = _buttonsWidth(context, small: small) <= width
-        ? button
-        : button * 2 + 12;
-    return height + _between(context.layout) + buttons;
   }
 
   /// The two buttons beside each other.

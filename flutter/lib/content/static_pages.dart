@@ -3,20 +3,22 @@
 //
 // A static page has two parts that fill the markers in web/index.html:
 //   HEAD  title, description, canonical, Open Graph, Twitter card, theme colour, JSON-LD.
-//   SHELL the real headings, text and links of the page as plain HTML. It shows before the
-//         Flutter engine is ready, it is what search engines and link previews read, and it is a
-//         complete site when the app cannot start.
+//   SHELL the page itself: headings, text, pictures and links as plain HTML. This is what a
+//         visitor, a search engine and a link preview get. Flutter runs in one place of it, on
+//         the phone of /services/ (web/demo.js).
 //
-// The shell holds the same words as the app. It never adds a sentence of its own, so the voice
-// rules and the humanize meter already cover it. Only names used as labels for assistive
-// technology (`aria-label`) are written here.
+// The pages take their words from copy.dart and profile.dart and never add a sentence of their
+// own, so the voice rules and the humanize meter already cover them. Only names used as labels
+// for assistive technology (`aria-label`) are written here.
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'brief.dart';
 import 'copy.dart';
 import 'profile.dart';
 import 'routes.dart';
 import 'site.dart';
+import 'static_parts.dart';
 
 /// Where the head tags go in `web/index.html`.
 const String headMarker = '<!--HEAD-->';
@@ -103,12 +105,12 @@ String _mix(String from, String to, double share) {
   return '#${mixed.map((v) => v.toRadixString(16).padLeft(2, '0')).join().toUpperCase()}';
 }
 
-/// The colour of the block a page starts with. [dark] is the key of its [nights]. The loader shows
-/// the same block, so the app fades in with no jump of colour. A null [path] is the page for a
-/// wrong address. The result is null for a page that starts on the plain paper, which is only Work.
+/// The colour of the block a page starts with. [dark] is the key of its [nights]. The app starts with
+/// the same block, so it fades in with no jump of colour. A null [path] is the page for a wrong
+/// address. The result is null for an opening without a block.
 /// The app has the same list in router/page_ground.dart, and a test compares the two.
 ({String light, String dark})? topBlock(String? path) {
-  if (path == '/work/' || path == '') {
+  if (path == '') {
     return null;
   }
   for (final project in projects) {
@@ -327,6 +329,7 @@ String renderHead(RouteMeta route) {
   final project = _projectOf(route);
   return _head(
     title: route.title,
+    shareTitle: route.shareTitle,
     description: route.description,
     path: route.path,
     ogImage: route.ogImage,
@@ -340,6 +343,7 @@ String renderHead(RouteMeta route) {
 /// Head tags of `404.html`. The page is not indexed.
 String renderNotFoundHead() => _head(
   title: notFoundTitle,
+  shareTitle: notFoundTitle,
   description: NotFoundCopy.line,
   path: null,
   ogImage: '/og/home.png',
@@ -348,6 +352,7 @@ String renderNotFoundHead() => _head(
 
 String _head({
   required String title,
+  required String shareTitle,
   required String description,
   required String? path,
   required String ogImage,
@@ -355,11 +360,11 @@ String _head({
 }) {
   final url = path == null ? null : absoluteUrl(path);
   final image = absoluteUrl(ogImage);
-  final t = escapeHtml(title);
+  final t = escapeHtml(shareTitle);
   final d = escapeHtml(description);
   final top = topBlock(path);
   final lines = <String>[
-    '<title>$t</title>',
+    '<title>${escapeHtml(title)}</title>',
     '<meta name="description" content="$d">',
     if (path == null)
       '<meta name="robots" content="noindex">'
@@ -381,8 +386,11 @@ String _head({
     // Paper is at the very top of every page. The site is light until the visitor picks dark, and
     // then the inline script in the template puts the dark colour here before the first paint.
     '<meta name="theme-color" content="$lightBackground">',
-    // Read by the loader and by the first block of the page, both in web/index.html.
+    // Read by the first block of the page (.sh-first in web/index.html).
     if (top != null) '<style>:root{${_topVariables(top)}}</style>',
+    // The two pages with a script of their own.
+    if (path == contactPath) '<script src="brief.js" defer></script>',
+    if (path == '/services/') '<script src="demo.js" defer></script>',
     for (final data in jsonLd)
       '<script type="application/ld+json">${jsonForScript(data)}</script>',
   ];
@@ -537,13 +545,9 @@ String _ground(String ground, {String cls = ''}) {
       '--night:${night.ground};--dusk:${dusk(night)};--glow:${night.glow}"';
 }
 
-/// The page around [main]: the header above it and the footer below. [last] goes into the
+/// The page around [main]: the bars over it and the footer below. [last] goes into the
 /// footer's own block, above the links.
 String _frame(String main, {required String path, String? last}) {
-  final nav = <String>[
-    for (final item in mainNav)
-      _a(item.path, item.label, current: isInSection(path, item.path)),
-  ];
   final pages = <String>[
     for (final item in mainNav) _a(item.path, item.label),
     _a(contactPath, ShellCopy.start),
@@ -553,12 +557,8 @@ String _frame(String main, {required String path, String? last}) {
     _a('mailto:${site.email}', site.email),
   ];
   return '''
+${renderBars(path)}
 <div id="shell">
-  <header class="sh-top">
-    <a class="sh-brand" href="/">${escapeHtml(site.name)}</a>
-    <nav aria-label="Main">${nav.join('\n      ')}</nav>
-    ${_a(contactPath, ShellCopy.start, cls: 'sh-start')}
-  </header>
   <main class="sh-main">
 $main
   </main>
@@ -576,6 +576,10 @@ ${_lines(pages)}
       <p class="sh-label">${escapeHtml(FooterCopy.elsewhere)}</p>
 ${_lines(elsewhere)}
     </nav>
+    <div class="sh-made">${escapeHtml(FooterCopy.madeWith)}<svg viewBox="0 0 24 24" role="img" aria-label="love"><path d="M12 21.35l-1.45-1.32C5.400 15.360 2 12.280 2 8.500 2 5.420 4.420 3 7.500 3c1.740 0 3.410.810 4.500 2.090C13.090 3.810 14.760 3 16.500 3 19.580 3 22 5.420 22 8.500c0 3.780-3.400 6.860-8.550 11.540z"></path></svg>${escapeHtml(FooterCopy.andFlutter)}
+      ${_p(FooterCopy.builtNote)}
+      ${path == '/services/' ? _p(FooterCopy.liveNote) : _a('/services/', FooterCopy.liveNote)}
+    </div>
     </div>
   </footer>
 </div>''';
@@ -595,13 +599,11 @@ String _a(
   String? cls,
   String? spoken,
   bool external = false,
-  bool current = false,
 }) {
   final c = cls == null ? '' : ' class="$cls"';
-  final here = current ? ' aria-current="page"' : '';
   final name = spoken == null ? '' : ' aria-label="${escapeHtml(spoken)}"';
   final rel = external ? ' rel="noopener"' : '';
-  return '<a$c$here$name href="${escapeHtml(href)}"$rel>${escapeHtml(label)}</a>';
+  return '<a$c$name href="${escapeHtml(href)}"$rel>${escapeHtml(label)}</a>';
 }
 
 String _p(String text, {String? cls, String? html}) {
@@ -677,7 +679,10 @@ String _block(
   return [
     '<article ${_ground(ground, cls: 'sh-app')}>',
     '<div class="sh-wrap">',
-    '<div class="sh-app-title">${_blockName(level, project, name)}</div>',
+    '<div class="sh-app-title">',
+    storeIcons(project),
+    _blockName(level, project, name),
+    '</div>',
     '<div class="sh-app-text">',
     ...text,
     _p(
@@ -685,12 +690,13 @@ String _block(
       html: _a(
         project.path,
         HomeCopy.chapterLink,
-        cls: 'sh-more',
+        cls: 'sh-ghost',
         spoken: '${HomeCopy.chapterLink}, $name',
       ),
     ),
     '</div>',
     '</div>',
+    projectPhones(project),
     '</article>',
   ].join('\n');
 }
@@ -717,14 +723,14 @@ String _defs(Iterable<(String, String)> pairs, {String cls = 'sh-defs'}) => [
 
 /// The first block of a page: its title as the one `h1`, the lede with the buttons beside it on
 /// a wide window, then [body]. [path] gives it the colour of [topBlock]; without one it stands on
-/// the paper.
+/// the paper. [foot] stands on the lower edge of the block, over its whole width.
 String _opening({
   required String title,
   String? before,
-  String? hello,
   String? lede,
   String? actions,
   String body = '',
+  String foot = '',
   String? path = '',
 }) {
   return [
@@ -735,7 +741,6 @@ String _opening({
     if (lede != null || actions != null) ...<String>[
       '<div class="sh-intro">',
       '<div>',
-      if (hello != null) _p(hello, cls: 'sh-hello'),
       if (lede != null) _p(lede, cls: 'sh-lede'),
       '</div>',
       if (actions != null) _p('', cls: 'sh-actions', html: actions),
@@ -743,6 +748,7 @@ String _opening({
     ],
     if (body.isNotEmpty) body,
     '</div>',
+    if (foot.isNotEmpty) foot,
     '</section>',
   ].join('\n');
 }
@@ -772,29 +778,19 @@ String _section(
   ].join('\n');
 }
 
-String _projectLink(Project project) => _a(project.path, project.name);
+String _projectLink(Project project) =>
+    '<a class="sh-chip" href="${escapeHtml(project.path)}">'
+    '${appIcon(project.icon!)}${escapeHtml(project.name)}</a>';
 
 /// The projects where a service was done, as links.
 String _proof(Service service) => [
   for (final slug in service.proof)
     if (projectBySlug(slug) != null) _projectLink(projectBySlug(slug)!),
-].join(', ');
+].join(' ');
 
 // ----- Home
 
 String _home() {
-  final hero = _opening(
-    title: HomeCopy.headline,
-    hello: HomeCopy.hello,
-    lede: HomeCopy.lede,
-    actions:
-        '${_a(contactPath, HomeCopy.primaryCta, cls: 'sh-btn')} '
-        '${_a('/work/', HomeCopy.secondaryCta, cls: 'sh-ghost')}',
-    path: '/',
-  );
-
-  final proof = _section(HomeCopy.proofTitle, body: _listings(), full: true);
-
   final work = [
     '<section class="sh-apps">',
     '<div class="sh-wrap sh-bar">',
@@ -807,10 +803,11 @@ String _home() {
 
   final servicesSection = _section(
     HomeCopy.servicesTitle,
+    lede: ServicesCopy.lede,
     link: _a('/services/', HomeCopy.servicesAll, cls: 'sh-more'),
     body: _ul(<String>[
       for (final service in services) _homeService(service),
-    ], cls: 'sh-grid'),
+    ], cls: 'sh-do'),
   );
 
   final about = _section(
@@ -822,8 +819,7 @@ String _home() {
   );
 
   return [
-    hero,
-    proof,
+    heroReel(),
     work,
     servicesSection,
     about,
@@ -871,24 +867,17 @@ String _homeBlock(Project project) {
     project,
     name: card.name,
     text: <String>[
-      _p(card.fact, cls: 'sh-fact'),
       _p(card.line),
+      _p(card.fact, cls: 'sh-fact'),
     ],
   );
 }
 
-/// A service on Home, with its short text.
+/// A service on Home: its name very large, the short text, and the real icons of the apps where he
+/// did it. The icons are what separates one service from the next, so there is no line.
 String _homeService(Service service) {
   final copy = HomeCopy.services[service.id]!;
-  return [
-    _h(3, copy.title),
-    _p(copy.body),
-    _p(
-      '',
-      cls: 'sh-meta',
-      html: '${escapeHtml(HomeCopy.proofLabel)}: ${_proof(service)}',
-    ),
-  ].join('\n');
+  return [_h(3, copy.title), _p(copy.body), _where(service)].join('\n');
 }
 
 /// The store listings: name, installs, then what the app is.
@@ -923,6 +912,7 @@ String _work() {
       title: WorkCopy.title,
       lede: WorkCopy.lede,
       body: _p('${projects.length} ${WorkCopy.countLabel}', cls: 'sh-meta'),
+      path: '/work/',
     ),
     '<div class="sh-apps">',
     for (final project in projects)
@@ -974,6 +964,7 @@ String _caseStudy(Project project) {
           ? null
           : _a(link.url, link.label, cls: 'sh-ghost', external: true),
       body: facts,
+      foot: project.screenshots.isEmpty ? '' : projectStrip(project),
       path: project.path,
     ),
     _section(
@@ -1019,36 +1010,48 @@ String _neighbour(String label, Project project) {
 
 // ----- Services
 
-String _services() {
-  final tiles = <String>[
-    for (final service in services)
-      [
-        _h(2, service.title),
-        _p(service.body),
-        _p(
-          '${ServicesCopy.stack}: ${service.stack.join(', ')}',
-          cls: 'sh-meta',
-        ),
-        if (_proof(service).isNotEmpty)
-          _p(
-            '',
-            cls: 'sh-meta',
-            html: '${escapeHtml(HomeCopy.proofLabel)}: ${_proof(service)}',
-          ),
-      ].join('\n'),
-  ];
-  return [
-    _opening(
-      title: ServicesCopy.title,
-      lede: ServicesCopy.lede,
-      path: '/services/',
+/// The phone with the six demos, and then every service in full.
+String _services() => [
+  servicesReel(),
+  _section(
+    ServicesCopy.title,
+    lede: ServicesCopy.lede,
+    body: [
+      '<ul class="sh-do">',
+      for (final service in services)
+        // An icon of the phone leads here where the phone cannot show its demo.
+        '<li id="${service.id}">${_service(service)}</li>',
+      '</ul>',
+    ].join('\n'),
+  ),
+  if (ProcessCopy.steps.isNotEmpty) _process(),
+  if (FaqCopy.items.isNotEmpty) _faq(),
+].join('\n');
+
+String _service(Service service) => [
+  _h(3, service.title),
+  _p(service.body),
+  _p('${ServicesCopy.stack}: ${service.stack.join(', ')}', cls: 'sh-meta'),
+  if (_proof(service).isNotEmpty) _where(service),
+  _p(
+    '',
+    html: _a(
+      '$contactPath?type=${service.briefType}',
+      ServicesCopy.start,
+      cls: 'sh-more',
+      spoken: '${ServicesCopy.start}, ${service.title}',
     ),
-    '<section class="sh-list">\n<div class="sh-wrap">\n'
-        '${_ul(tiles, cls: 'sh-grid')}\n</div>\n</section>',
-    if (ProcessCopy.steps.isNotEmpty) _process(),
-    if (FaqCopy.items.isNotEmpty) _faq(),
-  ].join('\n');
-}
+  ),
+].join('\n');
+
+/// The real icons of the apps where he did it.
+String _where(Service service) => _p(
+  '',
+  cls: 'sh-where',
+  html:
+      '<span class="sh-said">${escapeHtml(HomeCopy.proofLabel)}:</span> '
+      '${_proof(service)}',
+);
 
 // ----- About
 
@@ -1077,6 +1080,7 @@ String _about() {
         for (final paragraph in summary.skip(1)) _p(paragraph),
         _p(site.location, cls: 'sh-meta'),
       ].join('\n'),
+      foot: aboutFan(),
       path: '/about/',
     ),
     _section(AboutCopy.experience, body: _roles()),
@@ -1148,29 +1152,149 @@ String _cv() {
 
 // ----- Contact
 
+/// The form on one page. web/brief.js writes the brief beside it while the visitor answers, and hands
+/// it to their mail app or to WhatsApp. Without scripts the page asks for a message instead.
 String _contact() {
   return [
     _opening(
       title: ContactCopy.title,
-      lede: ContactCopy.lede,
+      body: [
+        _p(ContactCopy.lede, cls: 'sh-lede sh-scripted'),
+        _p(ContactCopy.withoutForm, cls: 'sh-lede sh-unscripted'),
+      ].join('\n'),
       path: '/contact/',
     ),
+    '<section class="sh-section sh-scripted">',
+    '<div class="sh-wrap">',
+    '<form class="sh-form" novalidate data-words="${escapeHtml(jsonEncode(briefForScript))}">',
+    '<div class="sh-asks">',
+    _choices(
+      'types',
+      ContactCopy.typeQuestion,
+      help: ContactCopy.typeHelp,
+      several: true,
+      options: ContactCopy.types,
+    ),
+    _choices(
+      'platform',
+      ContactCopy.platformQuestion,
+      options: _same(ContactCopy.platforms),
+    ),
+    _choices(
+      'timeline',
+      ContactCopy.timelineQuestion,
+      options: _same(ContactCopy.timelines),
+    ),
+    _choices(
+      'budget',
+      ContactCopy.budgetQuestion,
+      help: ContactCopy.budgetHelp,
+      options: _same(ContactCopy.budgets),
+    ),
+    '<div class="sh-ask" data-ask="message">',
+    _h(
+      2,
+      '',
+      html:
+          '<label for="message">${escapeHtml(ContactCopy.messageLabel)}</label>',
+    ),
+    '<p class="sh-help" id="message-help">${escapeHtml(ContactCopy.messageHelp)}</p>',
+    '<textarea class="sh-field" id="message" name="message" rows="5" '
+        'aria-describedby="message-help message-wrong"></textarea>',
+    '<p class="sh-count" aria-hidden="true"></p>',
+    _wrong('message'),
+    '</div>',
+    '<div class="sh-two">',
+    _field('name', ContactCopy.nameLabel, extra: 'autocomplete="name"'),
+    _field(
+      'link',
+      ContactCopy.linkLabel,
+      extra: 'inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false"',
+    ),
+    '</div>',
+    '</div>',
+    _sheet(),
+    '</form>',
+    '</div>',
+    '</section>',
     _section(
       ContactCopy.sideTitle,
-      body: _defs(<(String, String)>[
-        (ContactCopy.emailLabel, _a('mailto:${site.email}', site.email)),
-        (
-          ContactCopy.whatsappLabel,
-          _a(site.whatsappUrl, site.whatsappNumber, external: true),
-        ),
-        (
-          ContactCopy.linksLabel,
-          [
-            for (final link in profileLinks)
-              _a(link.url, link.label, external: true),
-          ].join(' '),
-        ),
-      ], cls: 'sh-defs sh-ways'),
+      body: [
+        '<p class="sh-way">${_a('mailto:${site.email}', site.email)}'
+            '<button class="sh-copy" type="button" data-copy="${escapeHtml(site.email)}">'
+            '${escapeHtml(HomeCopy.copyEmail)}</button></p>',
+        '<p class="sh-way">'
+            '<a href="${escapeHtml(site.whatsappUrl)}" rel="noopener">'
+            '${escapeHtml(ContactCopy.whatsappLabel)} ${escapeHtml(site.whatsappNumber)}</a></p>',
+        _ul(<String>[
+          for (final link in profileLinks)
+            _a(link.url, link.label, external: true),
+        ], cls: 'sh-words'),
+      ].join('\n'),
+      full: true,
     ),
   ].join('\n');
 }
+
+List<(String, String)> _same(List<String> options) => <(String, String)>[
+  for (final option in options) (option, option),
+];
+
+/// The place under a question where web/brief.js says what is missing.
+String _wrong(String key) =>
+    '<p class="sh-wrong" id="$key-wrong" role="alert"></p>';
+
+/// One question with its answers. [options] are a value and the words for it.
+String _choices(
+  String key,
+  String question, {
+  required List<(String, String)> options,
+  String? help,
+  bool several = false,
+}) => [
+  '<fieldset class="sh-ask" data-ask="$key" aria-describedby="$key-wrong">',
+  '<legend>${_h(2, question)}</legend>',
+  if (help != null) _p(help, cls: 'sh-help'),
+  '<p class="sh-pills">',
+  for (final (value, label) in options)
+    '<label class="sh-pill"><input type="${several ? 'checkbox' : 'radio'}" '
+        'name="$key" value="${escapeHtml(value)}"><i aria-hidden="true"></i>'
+        '<span>${escapeHtml(label)}</span></label>',
+  '</p>',
+  _wrong(key),
+  '</fieldset>',
+].join('\n');
+
+String _field(String key, String label, {required String extra}) => [
+  '<div class="sh-ask" data-ask="$key">',
+  '<label class="sh-ask-name" for="$key">${escapeHtml(label)}</label>',
+  '<input class="sh-field" id="$key" name="$key" type="text" $extra aria-describedby="$key-wrong">',
+  _wrong(key),
+  '</div>',
+].join('\n');
+
+/// The brief as it will be sent. It fills itself while the visitor answers.
+String _sheet() => [
+  '<div class="sh-sheet sh-deep">',
+  _h(2, ContactCopy.yourBrief),
+  '<dl>',
+  for (final (key, label) in <(String, String)>[
+    ('types', ContactCopy.briefNeeds),
+    ('platform', ContactCopy.briefPlatform),
+    ('timeline', ContactCopy.briefTimeline),
+    ('budget', ContactCopy.briefBudget),
+    ('name', ContactCopy.briefName),
+    ('message', ContactCopy.briefAbout),
+  ])
+    '<div><dt>${escapeHtml(label)}</dt>'
+        '<dd class="blank" data-say="$key">${escapeHtml(ContactCopy.reviewNotYet)}</dd></div>',
+  '</dl>',
+  '<p class="sh-send">',
+  '<a class="sh-btn" data-send="email" href="mailto:${site.email}">${escapeHtml(ContactCopy.sendEmail)}</a>',
+  '<a class="sh-ghost" data-send="whatsapp" href="${escapeHtml(site.whatsappUrl)}" target="_blank" rel="noopener">${escapeHtml(ContactCopy.sendWhatsapp)}</a>',
+  '<button class="sh-copy" type="button" data-send="copy">${escapeHtml(ContactCopy.copyBrief)}</button>',
+  '</p>',
+  _p(ContactCopy.sentNote),
+  '<p class="sh-long" role="status" hidden>${escapeHtml(ContactCopy.longNote)}</p>',
+  '</div>',
+].join('\n');

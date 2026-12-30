@@ -10,7 +10,6 @@ import '../../design/ground.dart';
 import '../../design/shape.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
-import '../../platform/dom.dart';
 import '../../showcase/studio_phone.dart';
 import '../../showcase/studio_pieces.dart';
 import '../../showcase/studio_remote.dart';
@@ -60,11 +59,7 @@ class _ServicesStageState extends State<ServicesStage> {
     _asked = true;
     // Who comes for one service stays on it.
     if (canTour(context) && StageModel.indexOf(widget.service) == null) {
-      onceAppShown(() {
-        if (mounted) {
-          _model.startTour();
-        }
-      });
+      _model.startTour();
     }
   }
 
@@ -96,9 +91,10 @@ class _ServicesStageState extends State<ServicesStage> {
       // page just scrolls.
       steps: context.layout.isShort ? 0 : services.length - 1,
       holdAt: plan.holdAt,
-      onStart: (step) {
+      picked: _model,
+      onStart: (at) {
         if (StageModel.indexOf(widget.service) == null) {
-          _model.value = step;
+          _model.value = at.round();
         }
       },
       onStep: (by) => _model

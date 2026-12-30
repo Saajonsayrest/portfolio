@@ -128,7 +128,7 @@ class _Pictures extends StatelessWidget {
       'smartsikshya/fees',
       'luminate/discover',
       'wipray/explore',
-      'smartsikshya/homework',
+      'smartsikshya/tasks',
       'jeewit-bachan/home',
     ];
     return Column(

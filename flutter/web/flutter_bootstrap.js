@@ -1,95 +1,76 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-// Loads the app into #app, then swaps the static shell for it.
+// Fetches the Flutter engine and the app and gets them ready, and does not start them.
 //
-// The page is a real HTML page first (see web/index.html). The app fades in on its first frame.
-// If the app never starts (old browser, blocked script, engine error) the shell stays, and it is a
-// complete readable site.
+// On the site that is the live phone of /services/ (lib/main_demo.dart). web/demo.js puts this file on
+// the page after everything else, and decides when the app starts and when it is seen. If anything here
+// goes wrong, the phone keeps its pictures. With `flutter run` it is the whole site as one app, in #app
+// (web/site.js).
 (function () {
-  var root = document.documentElement;
-  var host = document.getElementById('app');
-  var swapped = false;
-  var scheduled = false;
-  var firstFrame = false;
-  // The home page also waits for the pictures on its phone, so the phone is never empty for a
-  // moment after the fade. The app says so with its own event. Other pages have nothing to wait for.
-  var screenReady = location.pathname !== '/';
-
-  // While this page covers the app, the app skips its entrance animations (see shellStillCovers in
-  // lib/platform/dom_web.dart). Its first frame is already the final picture, the same as this
-  // page, so the fade can start almost at once. The wait is only for the first paint to settle.
-  var settle = 150;
-  // The most the fade waits for the pictures of the first screen, counted from the first frame.
-  var screenWait = 1000;
-
-  function mark(name) {
-    try { performance.mark(name); } catch (ignored) { /* only a timing note, nothing depends on it */ }
-  }
-
-  function swapWhenReady() {
-    if (scheduled || !firstFrame || !screenReady) return;
-    scheduled = true;
-    setTimeout(swap, settle);
-  }
-
-  function swap() {
-    if (swapped) return;
-    swapped = true;
-    mark('app-ready');
-    // 1. Fade the app in over the shell.
-    root.classList.add('app-ready');
-    // The hero title opens now, when the visitor can see it (onceAppShown in dom_web.dart).
-    window.dispatchEvent(new Event('app-shown'));
-    // 2. After the fade (160 ms in index.html), take the shell out of sight and out of the tab
-    // order. It stays in the page.
-    setTimeout(function () {
-      var shell = document.getElementById('shell');
-      if (shell) {
-        shell.setAttribute('aria-hidden', 'true');
-        shell.setAttribute('inert', '');
-      }
-      root.classList.add('shell-hidden');
-    }, 220);
-  }
-
-  // The engine fires this event on its first painted frame. It is not in the public docs, so there
-  // is a second way in below.
-  window.addEventListener('flutter-first-frame', function () {
-    mark('flutter-first-frame');
-    firstFrame = true;
-    setTimeout(function () {
-      screenReady = true;
-      swapWhenReady();
-    }, screenWait);
-    swapWhenReady();
-  }, { once: true });
-
-  window.addEventListener('flutter-first-screen-ready', function () {
-    mark('flutter-first-screen-ready');
-    screenReady = true;
-    swapWhenReady();
-  }, { once: true });
-
   // No local font fallback exists, so a glyph the bundled fonts lack shows a blank box. The default
   // address would send the visitor's browser to a Google server for it.
   var config = {
-    hostElement: host,
+    hostElement: document.querySelector('.sh-live') || document.getElementById('app'),
     fontFallbackBaseUrl: '/fallback-fonts/',
   };
+
+  // The fast engine draws on a thread of its own. Flutter gives it to Chrome and not yet to Safari.
+  // Safari 26.2 and later have everything it needs, so they get it here too, with a way back: a note
+  // is kept from before the start until ten seconds after the first frame. When a tab dies, Safari
+  // loads it again by itself. If the note is still there then, the fast engine did not live that long,
+  // and this browser stays on the other one. The note belongs to one tab (sessionStorage), because a
+  // second tab that is opened in those ten seconds is no crash.
+  var fast = (function () {
+    var key = 'fast-engine';
+    var version = /Version\/(\d+)\.(\d+)/.exec(navigator.userAgent);
+    var able = navigator.vendor === 'Apple Computer, Inc.' && !!version &&
+        (+version[1] > 26 || (+version[1] === 26 && +version[2] >= 2));
+    function giveUp() {
+      try { localStorage.setItem(key, 'off'); } catch (ignored) { /* the next visit tries again */ }
+    }
+    function lived() {
+      try { sessionStorage.removeItem(key); } catch (ignored) { /* there was no note */ }
+    }
+    var on = false;
+    try {
+      if (able && sessionStorage.getItem(key) === 'starting') giveUp();
+      lived();
+      on = able && localStorage.getItem(key) !== 'off';
+    } catch (ignored) { /* no storage, so there would be no way back */ }
+    return {
+      on: on,
+      // The engine only waits until the app starts, so the note is written then.
+      starting: function () {
+        if (!on) return;
+        sessionStorage.setItem(key, 'starting');
+        window.addEventListener('flutter-first-frame', function () { setTimeout(lived, 10000); }, { once: true });
+        // Leaving the page early is no crash.
+        window.addEventListener('pagehide', lived, { once: true });
+      },
+      giveUp: giveUp,
+    };
+  })();
+  config.wasmAllowList = { blink: true, webkit: fast.on, gecko: false, unknown: false };
 
   _flutter.loader.load({
     config: config,
     onEntrypointLoaded: async function (engineInitializer) {
       try {
+        // Everything is fetched by now. Setting it up holds the page for a moment, so not in a scroll.
+        if (window.siteQuiet) await window.siteQuiet();
         var runner = await engineInitializer.initializeEngine(config);
-        await runner.runApp();
-        // The app is running. If the first frame event never came, swap anyway after a short wait.
-        setTimeout(swap, 1500);
+        window.siteEngineReady({
+          runApp: function () {
+            fast.starting();
+            return runner.runApp();
+          },
+        });
       } catch (error) {
-        // The shell stays, and the loader that covered it steps aside.
-        root.classList.add('app-failed');
-        console.error('The app did not start. The static page stays.', error);
+        // The next visit uses the other engine. This page stays as it is.
+        fast.giveUp();
+        console.error('The engine did not start. The page stays.', error);
+        window.siteEngineFailed();
       }
     },
   });

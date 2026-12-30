@@ -10,6 +10,7 @@ import '../../design/shape.dart';
 import '../../design/tokens.dart';
 import '../../showcase/studio_clock.dart';
 import '../../showcase/studio_glyph.dart';
+import '../../widgets/glass_drop.dart';
 import '../../widgets/pressable.dart';
 import 'stage_tabs.dart';
 
@@ -167,15 +168,20 @@ class TourButton extends StatelessWidget {
             child: Container(
               width: 36,
               height: 36,
-              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: quietFill(c, active: states.active),
                 shape: BoxShape.circle,
               ),
-              child: StudioGlyph(
-                touring ? GlyphKind.pause : GlyphKind.play,
-                color: c.text,
-                size: 17,
+              child: GlassHover.lit(
+                on: states.active,
+                fill: quietFill(c),
+                child: Center(
+                  child: StudioGlyph(
+                    touring ? GlyphKind.pause : GlyphKind.play,
+                    color: c.text,
+                    size: 17,
+                  ),
+                ),
               ),
             ),
           );

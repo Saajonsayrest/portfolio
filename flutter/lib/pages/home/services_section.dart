@@ -1,33 +1,30 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../content/copy.dart';
 import '../../content/profile.dart';
 import '../../design/breakpoints.dart';
-import '../../design/motion.dart';
-import '../../design/shape.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../showcase/xray_labels.dart';
+import '../../widgets/app_chip.dart';
+import '../../widgets/site_link.dart';
+import '../../widgets/glass_drop.dart';
+import '../../widgets/glass.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/balanced_text.dart';
 import '../../widgets/heading.dart';
-import '../../widgets/project_icon.dart';
 import '../../widgets/section.dart';
-import '../../widgets/site_link.dart';
 import '../../widgets/text_link.dart';
 
-/// The six services, all open at once: a large title, two or three plain sentences and the icons of
-/// the apps where the work was done. The titles alone say what he offers.
+/// The six services, all open at once: a large title, two or three plain sentences and every app
+/// where the work was done. The titles alone say what he offers.
 class ServicesSection extends StatelessWidget {
   const ServicesSection({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final type = context.type;
     final layout = context.layout;
-    final line = Divider(height: 1, thickness: 1, color: c.line);
     return Section(
       xray: Xray.homeServices,
       child: Column(
@@ -40,11 +37,7 @@ class ServicesSection extends StatelessWidget {
           SizedBox(height: layout.isCompact ? 10 : 14),
           BalancedText(HomeCopy.servicesLede, style: type.lede),
           SizedBox(height: layout.isCompact ? 28 : 48),
-          for (final service in services) ...<Widget>[
-            line,
-            _ServiceRow(service: service),
-          ],
-          line,
+          for (final service in services) _ServiceRow(service: service),
           SizedBox(height: layout.isCompact ? 12 : 20),
           TextLink(
             label: HomeCopy.servicesAll,
@@ -58,7 +51,8 @@ class ServicesSection extends StatelessWidget {
   }
 }
 
-/// One service. Three columns on a wide window, two on a smaller one, one on a phone.
+/// One service: its title, what it means, and under that every app where the work was done. Two
+/// columns, one on a phone.
 class _ServiceRow extends StatelessWidget {
   const _ServiceRow({required this.service});
 
@@ -69,13 +63,6 @@ class _ServiceRow extends StatelessWidget {
     final c = context.colors;
     final layout = context.layout;
     final copy = HomeCopy.services[service.id]!;
-    final scale = math.max<double>(
-      1,
-      MediaQuery.textScalerOf(context).scale(16) / 16,
-    );
-    final apps = <Project>[
-      for (final slug in service.proof) ?projectBySlug(slug),
-    ];
 
     final title = Heading(
       level: 3,
@@ -90,169 +77,147 @@ class _ServiceRow extends StatelessWidget {
         ),
       ),
     );
-    final body = BalancedText(
-      copy.body,
-      style: context.type.body.copyWith(color: c.textMuted),
-    );
-    final beside = Wrap(
-      spacing: layout.isCompact ? 20 : 28,
-      runSpacing: 12,
-      children: <Widget>[for (final app in apps) _AppLink(project: app)],
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        BalancedText(
+          copy.body,
+          style: context.type.body.copyWith(color: c.textMuted),
+        ),
+        const SizedBox(height: 14),
+        // One code under several names is shown as what it is, not as a row of separate apps.
+        if (service.id == 'white-label')
+          const _Brands()
+        else
+          // The glass of a chip starts a little outside its icon, so the icons line up with the text.
+          Transform.translate(
+            offset: const Offset(-8, 0),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              children: <Widget>[for (final id in service.apps) AppChip(id)],
+            ),
+          ),
+      ],
     );
 
     if (layout.isCompact) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 28),
+        padding: const EdgeInsets.symmetric(vertical: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            title,
-            const SizedBox(height: 10),
-            body,
-            const SizedBox(height: 16),
-            beside,
-          ],
+          children: <Widget>[title, const SizedBox(height: 10), body],
         ),
       );
     }
 
     // Five parts and seven, the same columns as in the sections below.
-    final three = layout.isWide && layout.contentWidth / scale >= 1080;
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: three ? 36 : 32),
+      padding: const EdgeInsets.symmetric(vertical: 30),
       child: Row(
-        // The first line of the text stands on the line of the title.
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Expanded(flex: 5, child: title),
           SizedBox(width: layout.isWide ? 40 : 32),
-          Expanded(
-            flex: 7,
-            child: three
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(child: body),
-                      const SizedBox(width: 48),
-                      SizedBox(
-                        width: _AppLink.cell * 2 * scale,
-                        child: Wrap(
-                          runSpacing: 12,
-                          children: <Widget>[
-                            for (final app in apps)
-                              _AppLink(project: app, under: true),
-                          ],
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      body,
-                      const SizedBox(height: 16),
-                      beside,
-                    ],
-                  ),
-          ),
+          Expanded(flex: 7, child: body),
         ],
       ),
     );
   }
 }
 
-/// The icon of a real app with its name, a link to the case study. The name stands beside the icon,
-/// or [under] it like on the home screen of a phone. An app that is not out yet says so.
-class _AppLink extends StatelessWidget {
-  const _AppLink({required this.project, this.under = false});
+/// Each codebase on a card of its own, with the brands that come out of it.
+class _Brands extends StatelessWidget {
+  const _Brands();
 
-  final Project project;
-  final bool under;
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 14,
+    runSpacing: 14,
+    children: <Widget>[
+      _Family(
+        title: 'School app',
+        line: 'SmartSikshya and six school brands',
+        brands: <_Brand>[
+          for (final school in schoolApps)
+            (name: school.name, icon: school.icon, href: '/apps/smartsikshya/'),
+        ],
+      ),
+      _Family(
+        title: 'Internet customer app',
+        line: 'Classic Tech and NNET',
+        brands: <_Brand>[
+          for (final id in const <String>['classic-tech', 'nnet'])
+            (
+              name: namedApp(id).name,
+              icon: namedApp(id).icon,
+              href: namedApp(id).href,
+            ),
+        ],
+      ),
+    ],
+  );
+}
 
-  /// Room for an icon with the longest name under it.
-  static const double cell = 104;
+typedef _Brand = ({String name, String icon, String href});
+
+class _Family extends StatelessWidget {
+  const _Family({
+    required this.title,
+    required this.line,
+    required this.brands,
+  });
+
+  final String title;
+  final String line;
+  final List<_Brand> brands;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final type = context.type;
-    final still = Motion.reduced(context);
-    final size = under ? 64.0 : 48.0;
-    final status = project.status;
-    final scale = math.max<double>(
-      1,
-      MediaQuery.textScalerOf(context).scale(16) / 16,
-    );
-    return SiteLink(
-      href: project.path,
-      focusRadius: 14,
-      alignment: under ? Alignment.topCenter : Alignment.centerLeft,
-      builder: (context, states) {
-        // A hover lifts the icon a little, a press lets it sink.
-        final icon = AnimatedSlide(
-          offset: Offset(
-            0,
-            states.active && !states.pressed && !still ? -0.06 : 0,
-          ),
-          duration: Motion.fast,
-          curve: Motion.standard,
-          child: AnimatedScale(
-            scale: states.pressed && !still ? 0.95 : 1,
-            duration: Motion.fast,
-            curve: Motion.standard,
-            child: AnimatedContainer(
-              duration: Motion.fast,
-              curve: Motion.standard,
-              // White under the icon: the one of SmartSikshya has a clear background.
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(size * 0.24),
-                boxShadow: states.active ? Shadows.lifted() : Shadows.soft(),
-              ),
-              child: ProjectIcon(project: project, size: size),
-            ),
-          ),
-        );
-        final words = Column(
+    return Glass.still(
+      radius: 22,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: under
-              ? CrossAxisAlignment.center
-              : CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              HomeCopy.cards[project.slug]?.name ?? project.name,
-              textAlign: under ? TextAlign.center : null,
-              style: type.label.copyWith(
-                color: states.active ? c.accent : c.text,
-              ),
+            Text(title, style: type.label.copyWith(color: c.text)),
+            Text(line, style: type.small.copyWith(color: c.textMuted)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 2,
+              children: <Widget>[
+                for (final brand in brands)
+                  SiteLink(
+                    href: brand.href,
+                    semanticLabel: brand.name,
+                    minSize: const Size(44, 48),
+                    focusRadius: 14,
+                    builder: (context, states) => GlassHover(
+                      on: states.active || states.pressed,
+                      drop: GlassDrop.on(c, radius: 14),
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: AppTip(
+                          name: brand.name,
+                          icon: brand.icon,
+                          child: AppIcon(
+                            brand.icon,
+                            size: 40,
+                            ground: c.surfaceHigh,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            if (status != null)
-              Text(
-                status,
-                textAlign: under ? TextAlign.center : null,
-                style: type.small.copyWith(fontSize: 13, height: 1.35),
-              ),
           ],
-        );
-        if (under) {
-          return SizedBox(
-            width: cell * scale,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[icon, const SizedBox(height: 10), words],
-            ),
-          );
-        }
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            icon,
-            const SizedBox(width: 10),
-            Flexible(child: words),
-          ],
-        );
-      },
+        ),
+      ),
     );
   }
 }

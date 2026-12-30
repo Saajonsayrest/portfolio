@@ -94,13 +94,14 @@ class PosterShot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final edge = width * 0.025;
+    // A thin rim of glass and no white mount around the picture (Sajon, 2026-12-30).
+    final edge = width * 0.012;
     final radius = width * 0.11;
     return Container(
       width: width,
       padding: EdgeInsets.all(edge),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Colors.white.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(radius),
       ),
       child: ClipRRect(

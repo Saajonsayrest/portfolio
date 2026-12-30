@@ -10,6 +10,7 @@ import 'package:sajon_portfolio/design/tokens.dart';
 import 'package:sajon_portfolio/design/typography.dart';
 import 'package:sajon_portfolio/pages/home/call_screen.dart';
 import 'package:sajon_portfolio/widgets/screen_shot.dart';
+import 'package:sajon_portfolio/widgets/site_mark.dart';
 import 'package:sajon_portfolio/widgets/stretch_title.dart';
 
 /// The picture a link preview shows (WhatsApp, LinkedIn, Slack): 1200 by 630, one round block of
@@ -216,7 +217,8 @@ class _ProjectArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.type;
     final lines = _lines[project.slug]!;
-    final fact = HomeCopy.cards[project.slug]?.fact;
+    // An app that is not released says so in full here, where no icon beside it does.
+    final fact = project.status ?? HomeCopy.cards[project.slug]?.fact;
     return Stack(
       children: <Widget>[
         Positioned.fill(child: _Screens(project: project)),
@@ -380,50 +382,31 @@ class _Icon extends StatelessWidget {
   }
 }
 
-/// The icons of the site: his name in white on the dark blue of the site. A browser tab is too small
-/// for five letters, so [text] is only the first one there, and [round] cuts round corners.
-class NameIcon extends StatelessWidget {
-  const NameIcon({
-    required this.text,
-    required this.share,
-    this.round = false,
-    super.key,
-  });
+/// The icons of the site: the light blue mark on the ink, which stands out on a dark tab and on a
+/// light one (Sajon turned down a blue tile, 2026-12-30). In a browser tab the tile is [round]. A phone wants a full square and cuts it itself.
+class MarkIcon extends StatelessWidget {
+  const MarkIcon({required this.share, this.round = false, super.key});
 
-  final String text;
-
-  /// How much of the width the letters take. The maskable icons need air around them, because a
-  /// phone may crop their edge.
+  /// How much of the height the mark takes. The maskable icons need air around it, because a phone
+  /// may crop their edge.
   final double share;
   final bool round;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final edge = box.maxWidth;
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(round ? edge * 0.26 : 0),
-        child: ColoredBox(
-          color: SiteColors.popInk,
-          child: Center(
-            child: SizedBox(
-              width: edge * share,
-              height: edge * 0.8,
-              child: FittedBox(
-                child: Text(
-                  text,
-                  style: displayStyle(
-                    size: 100,
-                    stretch: text.length == 1 ? 120 : 84,
-                    weight: 860,
-                    color: const Color(0xFFFFFFFF),
-                  ).copyWith(decoration: TextDecoration.none),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
+    builder: (context, room) => Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        // The deep blue he picked for the tab, with the S in white.
+        color: const Color(0xFF01508E),
+        borderRadius: round
+            ? BorderRadius.circular(room.maxHeight * 0.25)
+            : null,
+      ),
+      child: SiteMark(
+        size: room.maxHeight * share,
+        color: const Color(0xFFFFFFFF),
+      ),
+    ),
   );
 }

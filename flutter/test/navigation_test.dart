@@ -195,10 +195,11 @@ void main() {
     });
 
     testWidgets('Start opens the contact page', (tester) async {
+      // Not from Work: over the block of a project the kind of app comes along, see startAddress.
       final router = await pumpSite(
         tester,
         size: kSizes['360']!,
-        location: '/work/',
+        location: '/about/',
       );
       await tester.tap(inBar(ShellCopy.startShort));
       await settleAfterLink(tester);

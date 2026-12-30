@@ -86,7 +86,7 @@ Future<GoRouter> pumpFullPage(
   // only guesses the height of what it has not built yet.
   final router = await pumpSite(
     tester,
-    size: Size(width, 20000),
+    size: Size(width, 30000),
     location: location,
     light: light,
   );

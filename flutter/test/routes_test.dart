@@ -165,7 +165,7 @@ void main() {
           .toSet();
       expect(hrefs, contains('https://linkedin.com/in/sajonshrestha'));
       expect(hrefs, contains('mailto:sajonshrestha5@gmail.com'));
-      expect(hrefs, contains('https://flutter.dev'));
+      expect(hrefs, contains('https://github.com/Saajonsayrest'));
     });
 
     testWidgets('the Fiverr link stays hidden until he confirms it', (

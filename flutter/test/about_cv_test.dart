@@ -240,7 +240,19 @@ void main() {
             tester.getRect(_inCover(find.byType(PrimaryButton))).bottom,
           ),
         );
-        expect(fan.bottom, closeTo(block.bottom, 1));
+        // Every phone is whole.
+        expect(fan.bottom, lessThan(block.bottom - 30));
+        final phones = _inCover(find.byType(PhoneBody)).evaluate();
+        expect(phones.length, block.width < 600 ? 3 : 5);
+        for (final phone in phones) {
+          expect(
+            _inside(
+              block,
+              tester.getRect(find.byElementPredicate((e) => e == phone)),
+            ),
+            isTrue,
+          );
+        }
         for (final type in <Type>[PrimaryButton, GhostButton]) {
           expect(
             _inside(block, tester.getRect(_inCover(find.byType(type)))),

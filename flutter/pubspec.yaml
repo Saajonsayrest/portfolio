@@ -9,8 +9,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_animate: ^4.5.2
-  flutter_svg: ^2.5.1
   flutter_web_plugins:
     sdk: flutter
   go_router: ^18.2.0
@@ -26,16 +24,17 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
-  uses-material-design: true
+  # Every icon of the site is drawn by the site, so the icon font of Material stays out.
+  uses-material-design: false
 
   # Only the folders that exist today.
   # Screenshots are listed per project slug, never as one parent folder, so nothing unmapped is bundled.
   assets:
     - assets/icons/
-    - assets/svg/
     - assets/fonts/licenses/
     - assets/photo/
     - assets/reel/
+    - assets/posters/
     - assets/screenshots/wipray/
     - assets/screenshots/we-preach/
     - assets/screenshots/classic-tech/
@@ -43,6 +42,7 @@ flutter:
     - assets/screenshots/luminate/
     - assets/screenshots/jeewit-bachan/
     - assets/screenshots/ncash/
+    - assets/screenshots/family-home/
 
   # Both are variable fonts, one file each. Weight and width are set with FontVariation in
   # typography.dart. Anybody runs from very narrow (wdth 50) to very wide (wdth 150), which is what
@@ -54,5 +54,10 @@ flutter:
       fonts:
         - asset: assets/fonts/Anybody-Variable.ttf
     - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree-Variable.ttf
+    # Flutter web wants a family with this name and ships its own file when there is none. The name
+    # points at our own text font, so no visitor loads a third one.
+    - family: Roboto
       fonts:
         - asset: assets/fonts/Figtree-Variable.ttf

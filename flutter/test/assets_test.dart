@@ -38,8 +38,13 @@ void main() {
         ).allMatches(pubspec))
           match.group(1)!: match.group(2)!,
       };
+      // Without a family called Roboto, Flutter would put its own Roboto file into the build.
+      expect(named.remove('Roboto'), fonts[kTextFamily]);
       expect(named, fonts);
-      expect('asset: assets/fonts/'.allMatches(pubspec).length, fonts.length);
+      expect(
+        'asset: assets/fonts/'.allMatches(pubspec).length,
+        fonts.length + 1,
+      );
     },
   );
 

@@ -35,6 +35,43 @@ enum DemoScene {
   };
 }
 
+/// One demo app in its own colours.
+class StudioSceneView extends StatelessWidget {
+  const StudioSceneView(
+    this.scene, {
+    required this.night,
+    required this.active,
+    required this.free,
+    required this.barFree,
+    super.key,
+  });
+
+  final DemoScene scene;
+  final bool night;
+
+  /// Whether it is the one that is seen and used.
+  final bool active;
+
+  /// The space that the camera, the edge and a sheet over the phone take.
+  final EdgeInsets free;
+
+  /// The same for an app with a bar at its lower edge, which keeps a little space to the sheet.
+  final EdgeInsets barFree;
+
+  @override
+  Widget build(BuildContext context) => StudioLook(
+    style: scene.style.at(night: night),
+    child: switch (scene) {
+      DemoScene.build => BuildTab(active: active, free: barFree),
+      DemoScene.move => MoveTab(active: active, free: free),
+      DemoScene.player => WatchTab(active: active, free: free),
+      DemoScene.pay => PayTab(active: active, free: free),
+      DemoScene.release => ReleaseTab(active: active, free: free),
+      DemoScene.brands => BrandTab(active: active, free: barFree),
+    },
+  );
+}
+
 /// The live phone on the Services page. It runs one [scene], and a new one comes up softly over the
 /// old one. It can stand upright or lie on its side.
 ///
@@ -161,16 +198,12 @@ class _StudioPhoneState extends State<StudioPhone>
               ignoring: !open,
               child: ExcludeFocus(
                 excluding: !open,
-                child: StudioLook(
-                  style: scene.style.at(night: widget.night),
-                  child: switch (scene) {
-                    DemoScene.build => BuildTab(active: open, free: barFree),
-                    DemoScene.move => MoveTab(active: open, free: free),
-                    DemoScene.player => WatchTab(active: open, free: free),
-                    DemoScene.pay => PayTab(active: open, free: free),
-                    DemoScene.release => ReleaseTab(active: open, free: free),
-                    DemoScene.brands => BrandTab(active: open, free: barFree),
-                  },
+                child: StudioSceneView(
+                  scene,
+                  night: widget.night,
+                  active: open,
+                  free: free,
+                  barFree: barFree,
                 ),
               ),
             ),
@@ -228,7 +261,7 @@ class _StudioPhoneState extends State<StudioPhone>
                         if (leaving != null)
                           _layer(leaving, radius - bezel, free),
                         _layer(widget.scene, radius - bezel, free),
-                        _Camera(lies: lies),
+                        StudioCamera(lies: lies),
                       ],
                     ),
                   ),
@@ -274,8 +307,8 @@ class _Body extends StatelessWidget {
 }
 
 /// The camera of the phone, at the top or at the left on a phone on its side.
-class _Camera extends StatelessWidget {
-  const _Camera({required this.lies});
+class StudioCamera extends StatelessWidget {
+  const StudioCamera({this.lies = false, super.key});
 
   final bool lies;
 

@@ -4,7 +4,6 @@ import 'package:sajon_portfolio/design/ground.dart';
 import 'package:sajon_portfolio/design/theme.dart';
 import 'package:sajon_portfolio/design/tokens.dart';
 import 'package:sajon_portfolio/design/typography.dart';
-import 'package:sajon_portfolio/platform/dom_stub.dart';
 import 'package:sajon_portfolio/widgets/stretch_title.dart';
 
 // The two ideas the whole design stands on: a block of colour that the top bar can follow, and a
@@ -205,9 +204,7 @@ void main() {
       expect(find.text(lines.join(' ')), findsOneWidget);
     });
 
-    testWidgets('opens only once the visitor can see it', (tester) async {
-      debugSetShellCovers(covers: true);
-      addTearDown(() => debugSetShellCovers(covers: false));
+    testWidgets('opens when it comes on the screen', (tester) async {
       await tester.pumpWidget(
         app(
           const Align(
@@ -219,11 +216,9 @@ void main() {
           ),
         ),
       );
-      await tester.pump(const Duration(seconds: 2));
       final closed = widthOf(tester, lines.first);
-      expect(closed, lessThan(700), reason: 'it waits under the static page');
+      expect(closed, lessThan(700), reason: 'it starts narrow');
 
-      debugFireAppShown();
       await tester.pumpAndSettle();
       expect(widthOf(tester, lines.first), greaterThan(closed + 150));
     });
