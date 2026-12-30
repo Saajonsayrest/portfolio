@@ -184,7 +184,7 @@ class _BlendedColours extends ImplicitlyAnimatedWidget {
 
   /// Fewer on a touch screen: a phone has the least time for it, and the finger is moving the page.
   static int get _steps => switch (defaultTargetPlatform) {
-    TargetPlatform.android || TargetPlatform.iOS => 4,
+    TargetPlatform.android || TargetPlatform.iOS => 2,
     _ => 8,
   };
 

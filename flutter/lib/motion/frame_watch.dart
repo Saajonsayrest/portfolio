@@ -4,9 +4,11 @@ import 'dart:ui' show FrameTiming;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../platform/touch.dart';
+
 /// True once this device has shown that clear glass is too much for it. Every pane then stops looking
-/// at the page behind it and becomes a plain pane of the same colour (see `Glass`).
-final ValueNotifier<bool> calmGlass = ValueNotifier<bool>(false);
+/// at the page behind it and becomes a plain pane of the same colour (see `Glass`). A phone starts so.
+final ValueNotifier<bool> calmGlass = ValueNotifier<bool>(drawsLight);
 
 /// Watches how long the frames take while the page scrolls, and turns [calmGlass] on when too many of
 /// them are late. A visitor with a slow phone gets a simpler bar and not a page that stutters.

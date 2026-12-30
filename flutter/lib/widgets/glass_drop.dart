@@ -7,6 +7,7 @@ import 'package:flutter/physics.dart';
 import '../design/motion.dart';
 import '../design/shape.dart';
 import '../design/tokens.dart';
+import '../platform/touch.dart';
 import 'pressable.dart';
 
 /// A drop of clear glass, the one hover effect of the whole site (Sajon, 2026-12-30: "proper liquid
@@ -48,6 +49,10 @@ class GlassDrop {
   /// Its body hides what is under it and is round: lighter above, deeper below.
   final bool solid;
 
+  /// A soft edge, or a sharp one where [drawsLight].
+  static MaskFilter? _soft(double sigma) =>
+      drawsLight ? null : MaskFilter.blur(BlurStyle.normal, sigma);
+
   static const Color _ink = Color(0xFF06182A);
   static const Color _white = Color(0xFFFFFFFF);
 
@@ -85,7 +90,8 @@ class GlassDrop {
     }
 
     final round = shape(0);
-    if (body case final colour? when solid && colour.computeLuminance() < 0.35) {
+    if (body case final colour?
+        when solid && colour.computeLuminance() < 0.35) {
       _deepBead(canvas, shape, colour, shown, lift);
       return;
     }
@@ -96,15 +102,18 @@ class GlassDrop {
     Color ink(double alpha) => _ink.withValues(alpha: alpha * shown);
 
     // Only outside, or it would make the clear glass dirty.
-    if (lift > 0) {
-      canvas
-        ..save()
-        ..clipPath(
+    // The body of a solid one hides it, so there the light way saves the cut and nobody sees it.
+    if (lift > 0 && (solid || !drawsLight)) {
+      canvas.save();
+      if (!drawsLight) {
+        canvas.clipPath(
           Path()
             ..fillType = PathFillType.evenOdd
             ..addRect(box.inflate(28))
             ..addRRect(round),
-        )
+        );
+      }
+      canvas
         ..drawRRect(
           round.shift(const Offset(0, 8)),
           Paint()
@@ -139,8 +148,8 @@ class GlassDrop {
         round,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 6
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5)
+          ..strokeWidth = drawsLight ? 3 : 6
+          ..maskFilter = _soft(2.5)
           ..shader = down(
             <Color>[ink(0.04), ink(0.04 + 0.1 * lift), ink(0)],
             const <double>[0, 0.3, 0.62],
@@ -150,10 +159,15 @@ class GlassDrop {
         round,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 8
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
+          ..strokeWidth = drawsLight ? 4 : 8
+          ..maskFilter = _soft(3)
           ..shader = down(
-            <Color>[white(0.55), white(0), white(0), white(0.95)],
+            <Color>[
+              white(drawsLight ? 0.3 : 0.55),
+              white(0),
+              white(0),
+              white(drawsLight ? 0.5 : 0.95),
+            ],
             const <double>[0, 0.26, 0.5, 1],
           ),
       );
@@ -187,7 +201,7 @@ class GlassDrop {
         drop,
         Paint()
           ..color = white(lift)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8),
+          ..maskFilter = _soft(0.8),
       )
       ..drawPath(
         Path.combine(
@@ -197,7 +211,7 @@ class GlassDrop {
         ),
         Paint()
           ..color = white(0.95)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
+          ..maskFilter = _soft(1.2),
       );
     canvas
       ..restore()
@@ -273,7 +287,7 @@ class GlassDrop {
         ),
         Paint()
           ..color = white(0.12 + 0.22 * lift)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1),
+          ..maskFilter = _soft(1),
       )
       ..drawRRect(
         shape(0.6),

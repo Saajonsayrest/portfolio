@@ -9,6 +9,7 @@ import '../../design/project_colour.dart';
 import '../../design/shape.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
+import '../../platform/touch.dart';
 import '../../widgets/app_chip.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/glass.dart';
@@ -525,52 +526,56 @@ class _Apps extends StatelessWidget {
                     semanticLabel: app.show,
                     minSize: Size(cell, _high),
                     focusRadius: icon * 0.23,
-                    builder: (context, states) => PressMotion(
-                      states: states,
-                      sink: 0.88,
-                      child: AppTip(
-                        name: app.name,
-                        icon: app.icon,
-                        // The colour of the app flows from icon to icon with the pointer.
-                        child: GlassPour(
-                          colour: projectGroundOf(app.slug),
-                          radius: 16,
-                          sideways: true,
-                          lit: SizedBox(
-                            width: cell,
-                            height: _high,
-                            child: Center(
-                              child: DecoratedBox(
-                                position: DecorationPosition.foreground,
-                                decoration: BoxDecoration(
-                                  borderRadius: AppIcon.cornersFor(icon),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.85),
-                                    width: 1.5,
+                    builder: (context, states) {
+                      final plain = AppIcon(
+                        app.icon,
+                        size: icon,
+                        ground: ground,
+                      );
+                      // Under a finger the icons stay plain and still (Sajon, 2026-12-30). Only the
+                      // frame goes to the one that was tapped.
+                      if (isTouchPlatform) {
+                        return plain;
+                      }
+                      return PressMotion(
+                        states: states,
+                        sink: 0.88,
+                        child: AppTip(
+                          name: app.name,
+                          icon: app.icon,
+                          // The colour of the app flows from icon to icon with the pointer.
+                          child: GlassPour(
+                            colour: projectGroundOf(app.slug),
+                            radius: 16,
+                            sideways: true,
+                            lit: SizedBox(
+                              width: cell,
+                              height: _high,
+                              child: Center(
+                                child: DecoratedBox(
+                                  position: DecorationPosition.foreground,
+                                  decoration: BoxDecoration(
+                                    borderRadius: AppIcon.cornersFor(icon),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
+                                      width: 1.5,
+                                    ),
                                   ),
-                                ),
-                                child: AppIcon(
-                                  app.icon,
-                                  size: icon,
-                                  ground: ground,
+                                  child: plain,
                                 ),
                               ),
                             ),
-                          ),
-                          child: SizedBox(
-                            width: cell,
-                            height: _high,
-                            child: Center(
-                              child: AppIcon(
-                                app.icon,
-                                size: icon,
-                                ground: ground,
-                              ),
+                            child: SizedBox(
+                              width: cell,
+                              height: _high,
+                              child: Center(child: plain),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
               ],
             ),

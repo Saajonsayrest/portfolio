@@ -16,17 +16,12 @@ import '../widgets/glass_drop.dart';
 import '../widgets/icons.dart';
 import '../widgets/pressable.dart';
 
+// The palette is for a keyboard, so a phone gets no button for it.
+export '../platform/touch.dart' show isTouchPlatform;
+
 /// The one switch for the command palette. Set it to `false` and neither the shortcut nor the
 /// button in the top bar does anything (plan/06-tasks.md, phase 6).
 const bool kCommandPalette = true;
-
-/// A phone or a tablet. The palette is for a keyboard, so these get no button for it.
-bool get isTouchPlatform => switch (defaultTargetPlatform) {
-  TargetPlatform.android ||
-  TargetPlatform.iOS ||
-  TargetPlatform.fuchsia => true,
-  _ => false,
-};
 
 /// `⌘K` on Apple systems and `Ctrl K` elsewhere. Only for the label of the shortcut.
 String get paletteShortcut => switch (defaultTargetPlatform) {

@@ -38,6 +38,12 @@ for f in main.dart.wasm main.dart.mjs main.dart.js; do
   grep -q "\"$f\"" "$OUT/flutter_bootstrap.js" || fail "flutter_bootstrap.js does not name $f"
   sed -i.bak "s|\"$f\"|\"$f?v=$app\"|g" "$OUT/flutter_bootstrap.js"
 done
+# The engine belongs to the set too. After an upgrade of Flutter, phones that had kept the engine of the
+# day before could not start the new app. It is loaded from a folder, so the folder carries the mark.
+engine="canvaskit-$(stamp "$OUT"/canvaskit/skwasm.wasm "$OUT"/canvaskit/skwasm.js "$OUT"/canvaskit/canvaskit.wasm "$OUT"/canvaskit/canvaskit.js)"
+mv "$OUT/canvaskit" "$OUT/$engine"
+sed -i.bak "s|fontFallbackBaseUrl: '/fallback-fonts/',|& canvasKitBaseUrl: '/$engine/',|" "$OUT/flutter_bootstrap.js"
+grep -q "canvasKitBaseUrl: '/$engine/'" "$OUT/flutter_bootstrap.js" || fail "flutter_bootstrap.js does not name the engine folder"
 start="$(stamp "$OUT/flutter_bootstrap.js")"
 sed -i.bak "s|src=\"flutter_bootstrap.js\"|src=\"flutter_bootstrap.js?v=$start\"|" "$OUT/index.html"
 rm -f "$OUT"/*.bak
@@ -45,7 +51,7 @@ grep -q "flutter_bootstrap.js?v=$start" "$OUT/index.html" || fail "index.html di
 
 gz() { gzip -c "$1" | wc -c | tr -d ' '; }
 total=0
-for f in index.html flutter_bootstrap.js main.dart.wasm main.dart.mjs canvaskit/skwasm.wasm canvaskit/skwasm.js \
+for f in index.html flutter_bootstrap.js main.dart.wasm main.dart.mjs "$engine/skwasm.wasm" "$engine/skwasm.js" \
   assets/assets/fonts/Anybody-Variable.ttf assets/assets/fonts/Figtree-Variable.ttf; do
   g=$(gz "$OUT/$f"); total=$((total + g))
   printf '  %-44s %9s gzip\n' "$f" "$g"

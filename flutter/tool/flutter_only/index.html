@@ -65,8 +65,9 @@
       } catch (ignored) { /* no storage: the light look */ }
 
       // A phone has up to four times as many dots as the eye needs at arm's length. All of them would
-      // have to be drawn again on every frame of a scroll.
-      var MOST = 2.5;
+      // have to be drawn again on every frame of a scroll. Two in each direction is a third less work
+      // than two and a half.
+      var MOST = 2;
       try {
         if (matchMedia('(pointer: coarse)').matches && window.devicePixelRatio > MOST) {
           Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: function () { return MOST; } });

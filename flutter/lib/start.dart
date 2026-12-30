@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'content/copy.dart';
 import 'pages/home/call_screen.dart';
+import 'platform/quiet_semantics.dart';
 
 /// The longest the first frame waits for its pictures. On a slow line the site opens without them, and
 /// each one lights up when it comes.
@@ -65,6 +66,10 @@ Future<void> _fetchTheRest(Set<String> known) async {
     final isPicture = asset.endsWith('.webp') || asset.endsWith('.png');
     if (!isPicture || known.contains(asset)) {
       continue;
+    }
+    // Never while the page moves, or the scroll stutters.
+    while (semanticsHeld) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     }
     try {
       await rootBundle.load(asset);
