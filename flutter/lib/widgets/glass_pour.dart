@@ -7,8 +7,9 @@ import 'glass_drop.dart';
 
 /// The one colour hover of the site, on rows and cards. At rest [child] is plain. Under the pointer
 /// the site's liquid glass, filled with [colour], pours over it from the side the pointer came in,
-/// top or bottom, and drains to the side it leaves by, so it seems to flow with the pointer. [lit],
-/// the same words in the ink of that colour, shows wherever the glass is.
+/// top or bottom, and drains to the side it leaves by, so it seems to flow with the pointer. In a
+/// row of things side by side [sideways] makes that left or right. [lit], the same words in the ink
+/// of that colour, shows wherever the glass is.
 class GlassPour extends StatefulWidget {
   const GlassPour({
     required this.colour,
@@ -16,6 +17,7 @@ class GlassPour extends StatefulWidget {
     required this.child,
     required this.lit,
     this.bleed = 0,
+    this.sideways = false,
     super.key,
   });
 
@@ -28,6 +30,9 @@ class GlassPour extends StatefulWidget {
 
   /// How far the glass goes past the child on both sides.
   final double bleed;
+
+  /// Whether it pours from the left or the right instead of the top or the bottom.
+  final bool sideways;
 
   @override
   State<GlassPour> createState() => _GlassPourState();
@@ -43,11 +48,15 @@ class _GlassPourState extends State<GlassPour>
   bool _pointer = false;
   bool _keyboard = false;
 
-  /// The edge the glass hangs from while it is not full.
-  bool _top = true;
+  /// Whether the glass hangs from the top, or from the left when [GlassPour.sideways], while it is
+  /// not full.
+  bool _start = true;
 
-  /// The pointer came in or left at [y].
-  void _edge(double y) => _top = y < (context.size?.height ?? 0) / 2;
+  /// The pointer came in or left at [at].
+  void _edge(Offset at) {
+    final size = context.size ?? Size.zero;
+    _start = widget.sideways ? at.dx < size.width / 2 : at.dy < size.height / 2;
+  }
 
   void _flow() {
     final on = _pointer || _keyboard;
@@ -60,12 +69,12 @@ class _GlassPourState extends State<GlassPour>
     }
   }
 
-  void _point(bool on, double y) {
+  void _point(bool on, Offset at) {
     if (on != _pointer) {
       _pointer = on;
       // A glass only half poured keeps its edge, or it would jump.
       if (on || _water.isCompleted) {
-        _edge(y);
+        _edge(at);
       }
       _flow();
     }
@@ -102,10 +111,10 @@ class _GlassPourState extends State<GlassPour>
             _flow();
           },
           child: MouseRegion(
-            onEnter: (event) => _point(true, event.localPosition.dy),
+            onEnter: (event) => _point(true, event.localPosition),
             // Also on every move, so it never stays dark under the pointer.
-            onHover: (event) => _point(true, event.localPosition.dy),
-            onExit: (event) => _point(false, event.localPosition.dy),
+            onHover: (event) => _point(true, event.localPosition),
+            onExit: (event) => _point(false, event.localPosition),
             child: widget.child,
           ),
         ),
@@ -128,13 +137,19 @@ class _GlassPourState extends State<GlassPour>
                 return CustomPaint(
                   painter: _Water(
                     poured,
-                    _top,
+                    _start,
+                    widget.sideways,
                     widget.colour,
                     shown,
                     widget.radius,
                   ),
                   child: ClipPath(
-                    clipper: _Inside(poured, _top, widget.radius),
+                    clipper: _Inside(
+                      poured,
+                      _start,
+                      widget.sideways,
+                      widget.radius,
+                    ),
                     child: Opacity(opacity: shown, child: child),
                   ),
                 );
@@ -148,28 +163,46 @@ class _GlassPourState extends State<GlassPour>
 }
 
 /// The glass when [poured] of it is out: a low drop along one edge at 0, the whole box at 1.
-RRect _drop(Size size, double poured, bool top, double radius) {
-  final height = ui.lerpDouble(size.height * 0.2, size.height, poured)!;
+RRect _drop(
+  Size size,
+  double poured,
+  bool start,
+  bool sideways,
+  double radius,
+) {
+  final whole = sideways ? size.width : size.height;
+  final part = ui.lerpDouble(whole * 0.2, whole, poured)!;
+  final from = start ? 0.0 : whole - part;
   return RRect.fromRectAndRadius(
-    Rect.fromLTWH(0, top ? 0 : size.height - height, size.width, height),
-    Radius.circular(radius < height / 2 ? radius : height / 2),
+    sideways
+        ? Rect.fromLTWH(from, 0, part, size.height)
+        : Rect.fromLTWH(0, from, size.width, part),
+    Radius.circular(radius < part / 2 ? radius : part / 2),
   );
 }
 
 /// The coloured water in the drop, the light it throws under itself, and the glass of every other
 /// hover of the site over it.
 class _Water extends CustomPainter {
-  const _Water(this.poured, this.top, this.colour, this.shown, this.radius);
+  const _Water(
+    this.poured,
+    this.start,
+    this.sideways,
+    this.colour,
+    this.shown,
+    this.radius,
+  );
 
   final double poured;
-  final bool top;
+  final bool start;
+  final bool sideways;
   final Color colour;
   final double shown;
   final double radius;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final round = _drop(size, poured, top, radius);
+    final round = _drop(size, poured, start, sideways, radius);
     final box = round.outerRect;
     canvas
       ..drawRRect(
@@ -198,22 +231,28 @@ class _Water extends CustomPainter {
   @override
   bool shouldRepaint(_Water old) =>
       old.poured != poured ||
-      old.top != top ||
+      old.start != start ||
+      old.sideways != sideways ||
       old.colour != colour ||
       old.shown != shown;
 }
 
 class _Inside extends CustomClipper<Path> {
-  const _Inside(this.poured, this.top, this.radius);
+  const _Inside(this.poured, this.start, this.sideways, this.radius);
 
   final double poured;
-  final bool top;
+  final bool start;
+  final bool sideways;
   final double radius;
 
   @override
-  Path getClip(Size size) => Path()..addRRect(_drop(size, poured, top, radius));
+  Path getClip(Size size) =>
+      Path()..addRRect(_drop(size, poured, start, sideways, radius));
 
   @override
   bool shouldReclip(_Inside old) =>
-      old.poured != poured || old.top != top || old.radius != radius;
+      old.poured != poured ||
+      old.start != start ||
+      old.sideways != sideways ||
+      old.radius != radius;
 }

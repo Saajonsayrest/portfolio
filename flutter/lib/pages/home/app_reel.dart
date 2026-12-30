@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../content/copy.dart';
 import '../../design/motion.dart';
+import '../../design/project_colour.dart';
 import '../../design/shape.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
@@ -12,6 +13,7 @@ import '../../widgets/app_chip.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/glass_drop.dart';
+import '../../widgets/glass_pour.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/opening.dart';
 import '../../widgets/pressable.dart';
@@ -507,7 +509,8 @@ class _Apps extends StatelessWidget {
         return Padding(
           padding: EdgeInsets.symmetric(horizontal: side),
           child: CustomPaint(
-            painter: _FramePainter(
+            // Over the icons, so the colour under the pointer never hides which app is on the phone.
+            foregroundPainter: _FramePainter(
               place: motion.place,
               count: heroApps.length,
               icon: icon,
@@ -528,7 +531,44 @@ class _Apps extends StatelessWidget {
                       child: AppTip(
                         name: app.name,
                         icon: app.icon,
-                        child: AppIcon(app.icon, size: icon, ground: ground),
+                        // The colour of the app flows from icon to icon with the pointer.
+                        child: GlassPour(
+                          colour: projectGroundOf(app.slug),
+                          radius: 16,
+                          sideways: true,
+                          lit: SizedBox(
+                            width: cell,
+                            height: _high,
+                            child: Center(
+                              child: DecoratedBox(
+                                position: DecorationPosition.foreground,
+                                decoration: BoxDecoration(
+                                  borderRadius: AppIcon.cornersFor(icon),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: AppIcon(
+                                  app.icon,
+                                  size: icon,
+                                  ground: ground,
+                                ),
+                              ),
+                            ),
+                          ),
+                          child: SizedBox(
+                            width: cell,
+                            height: _high,
+                            child: Center(
+                              child: AppIcon(
+                                app.icon,
+                                size: icon,
+                                ground: ground,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

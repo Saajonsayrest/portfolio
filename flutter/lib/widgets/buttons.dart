@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../design/shape.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
 import 'glass_drop.dart';
